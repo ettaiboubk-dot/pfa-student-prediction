@@ -95,9 +95,9 @@ const AnalysisPage = () => {
                 <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
                 <Legend formatter={(v) => <span className="text-xs text-gray-500">{v}</span>} />
-                <Bar dataKey="reussite" name="Reussite" stackId="a" fill="#16a34a" />
-                <Bar dataKey="moyen"    name="Moyen"    stackId="a" fill="#d97706" />
-                <Bar dataKey="risque"   name="A risque" stackId="a" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="reussite" name="Réussite (>=12)" stackId="a" fill="#16a34a" />
+                <Bar dataKey="moyen"    name="Moyen (10-12)"    stackId="a" fill="#d97706" />
+                <Bar dataKey="risque"   name="À risque (<10)"   stackId="a" fill="#dc2626" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </motion.div>

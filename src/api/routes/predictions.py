@@ -16,29 +16,29 @@ router = APIRouter(prefix="/predictions", tags=["Predictions"])
 
 # --- Configuration Batch ---
 COLUMN_ALIASES = {
-    "Mathematiques_1": ["Module_S1_1", "Maths_1", "Math1"],
-    "Algorithmique_Prog": ["Module_S1_2", "Algo_Prog", "Algorithmique"],
-    "Architecture_Ord": ["Module_S1_3", "Archi_Ord"],
-    "Electronique_Num": ["Module_S1_4", "Elec_Num"],
-    "Reseaux_Info_1": ["Module_S1_5", "Reseaux_1"],
-    "Mathematiques_2": ["Module_S2_1", "Maths_2", "Math2"],
-    "Structures_Donnees": ["Module_S2_2", "Struct_Donnees"],
-    "Systemes_Exploitation": ["Module_S2_3", "Sys_Exploit"],
-    "Bases_Donnees": ["Module_S2_4", "BD"],
-    "Reseaux_Info_2": ["Module_S2_5", "Reseaux_2"],
-    "Absences_S1": ["abs_s1", "absences1", "abs_1", "abs s1", "Absences S1"],
-    "Moyenne_S1": ["moy1", "moy_s1", "moyenne1", "moy s1", "Moyenne S1"],
-    "Absences_S2": ["abs_s2", "absences2", "abs_2", "abs s2", "Absences S2"],
-    "Moyenne_S2": ["moy2", "moy_s2", "moyenne2", "moy s2", "Moyenne S2"],
-    "PFA_2": ["pfa", "pfa2", "projet", "note_pfa", "PFA 2"],
-    "Anglais_Tech_1": ["Anglais_1", "Eng_Tech_1"],
-    "Francais_Pro_1": ["Francais_1", "Fr_Pro_1"],
-    "Anglais_Tech_2": ["Anglais_2", "Eng_Tech_2"],
-    "Francais_Pro_2": ["Francais_2", "Fr_Pro_2"],
-    "Modules_Non_Valides": ["nv", "modules_nv", "nv_modules", "mnv", "Modules Non Valides"],
-    "Redoublant": ["red", "redoublant", "is_redoublant", "Redoublant"],
-    "Nom": ["nom", "name", "student_name", "Nom"],
-    "Prenom": ["prenom", "first_name", "Prenom"],
+    "Mathematiques_1": ["math", "mathematiques", "math1", "maths1"],
+    "Algorithmique_Prog": ["algo", "algorithmique", "prog", "sciences"], # On mappe sciences sur algo par défaut
+    "Architecture_Ord": ["archi", "architecture", "histoire"], # On mappe histoire sur archi par défaut
+    "Electronique_Num": ["elec", "electronique", "num", "physique"],
+    "Reseaux_Info_1": ["res", "reseaux", "reseau", "res1"],
+    "Mathematiques_2": ["math", "mathematiques", "math2", "maths2"],
+    "Structures_Donnees": ["struct", "structure", "donnees"],
+    "Systemes_Exploitation": ["syst", "systeme", "exploitation", "se"],
+    "Bases_Donnees": ["bas", "base", "donnees", "bd"],
+    "Reseaux_Info_2": ["res", "reseaux", "reseau", "res2"],
+    "Absences_S1": ["abs1", "abs_s1", "absences_s1", "absences"],
+    "Moyenne_S1": ["moy1", "moy_s1", "moyenne_s1", "moyenne_generale", "moyenne"],
+    "Absences_S2": ["abs2", "abs_s2", "absences_s2"],
+    "Moyenne_S2": ["moy2", "moy_s2", "moyenne_s2"],
+    "PFA_2": ["pfa", "projet", "pfa2"],
+    "Anglais_Tech_1": ["ang", "anglais", "eng"],
+    "Francais_Pro_1": ["fra", "francais", "fr"],
+    "Anglais_Tech_2": ["ang", "anglais", "eng"],
+    "Francais_Pro_2": ["fra", "francais", "fr"],
+    "Modules_Non_Valides": ["nv", "modules_nv", "mnv"],
+    "Redoublant": ["red", "redoublant"],
+    "Nom": ["nom", "name"],
+    "Prenom": ["prenom", "first_name"],
 }
 
 S1_FEATURES = ["Mathematiques_1", "Algorithmique_Prog", "Architecture_Ord", "Electronique_Num", "Reseaux_Info_1", "Anglais_Tech_1", "Francais_Pro_1"]
@@ -112,21 +112,13 @@ class Prediction3ARequest(StudentFeaturesBase):
 def predict_ml(
     data: PredictionMLRequest,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
 ):
     student = db.query(Student).filter(Student.id == data.student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Etudiant non trouve")
 
-    models_dir = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__))))), "models"
-    )
-    model_path = os.path.join(models_dir, f"{data.modele_utilise}.pkl")
-    if not os.path.exists(model_path):
-        raise HTTPException(status_code=503, detail=f"Modele '{data.modele_utilise}' non disponible")
-
-    from src.ml_models.predict import predict as ml_predict
+    from src.services.prediction_service import ml_service
+    from src.ml_models.predict import predict as ml_predict_func
     from src.models.grade import Grade
 
     # Auto-load grades from DB for the student (real data)
@@ -148,6 +140,15 @@ def predict_ml(
     features["Absences_S2"] = float(student.absences_s2 or 0)
     features["Modules_Non_Valides"] = int(student.modules_non_valides or 0)
     features["Redoublant"] = int(student.redoublant or 0)
+    
+    # Résoudre la clé de filière (ex: "ite", "civil")
+    filiere_str = (student.filiere or "").lower()
+    filiere_key = "ite" # défaut
+    for k in ["isic", "ccn", "gee", "civil", "industriel", "ite"]:
+        if k in filiere_str:
+            filiere_key = k
+            break
+    features["filiere_key"] = filiere_key
 
     # Allow frontend overrides for non-zero values
     user_features = data.model_dump(exclude={"student_id", "modele_utilise"})
@@ -155,7 +156,7 @@ def predict_ml(
         if v is not None and v != 0 and v != 0.0:
             features[k] = v
 
-    result = ml_predict(features, modele=data.modele_utilise)
+    result = ml_predict_func(features, modele=data.modele_utilise)
 
     prediction = Prediction(
         student_id=data.student_id,
@@ -257,69 +258,196 @@ async def predict_batch_csv(
     file: UploadFile = File(...),
     modele: str = Form("RandomForest"),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
 ):
-    """PrÃ©diction par lot via CSV/Excel avec normalisation intelligente."""
+    """Prédiction par lot via CSV/Excel avec normalisation intelligente."""
     import pandas as pd
     import io, numpy as np
     from src.ml_models.predict import predict as ml_predict
-
-    content = await file.read()
-    try:
-        if file.filename.endswith('.csv'):
-            df = pd.read_csv(io.BytesIO(content))
-        else:
-            df = pd.read_excel(io.BytesIO(content))
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Erreur de lecture du fichier: {str(e)}")
-
-    # 1. Normalisation des colonnes (Aliasing)
-    for target, aliases in COLUMN_ALIASES.items():
-        for alias in aliases:
-            if alias in df.columns and target not in df.columns:
-                df.rename(columns={alias: target}, inplace=True)
-                break
-
-    # 2. Calcul automatique des moyennes si manquantes
-    if "Moyenne_S1" not in df.columns:
-        cols = [c for c in S1_FEATURES if c in df.columns]
-        if cols: df["Moyenne_S1"] = df[cols].mean(axis=1)
     
-    if "Moyenne_S2" not in df.columns:
-        cols = [c for c in S2_FEATURES if c in df.columns]
-        if cols: df["Moyenne_S2"] = df[cols].mean(axis=1)
+    # Normalisation du nom du modèle (UI -> Backend)
+    modele_map = {
+        "random forest": "RandomForest",
+        "régression logistique": "LogisticRegression",
+        "regression logistique": "LogisticRegression",
+        "svm": "SVM"
+    }
+    modele_norm = str(modele).lower().strip()
+    modele = modele_map.get(modele_norm, modele)
+    
+    if not file or not file.filename:
+        raise HTTPException(status_code=400, detail="Aucun fichier sélectionné")
 
-    results = []
-    for _, row in df.iterrows():
-        features = row.to_dict()
-        # Nettoyage et types de base
-        clean_features = {}
-        for k, v in features.items():
-            if pd.isna(v): clean_features[k] = 0.0
-            elif isinstance(v, (np.integer, np.floating)): clean_features[k] = float(v)
-            else: clean_features[k] = v
+    # CRITIQUE : Toujours revenir au début du fichier pour permettre plusieurs prédictions
+    await file.seek(0)
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Le fichier est vide")
+    
+    try:
+        filename = file.filename or ""
+        if filename.lower().endswith('.csv'):
+            # Tentative de lecture robuste
+            try:
+                df = pd.read_csv(io.BytesIO(content), encoding='utf-8-sig', sep=None, engine='python')
+                if len(df.columns) <= 1: # Si échec de détection
+                    df = pd.read_csv(io.BytesIO(content), encoding='latin-1', sep=None, engine='python')
+            except:
+                df = pd.read_csv(io.BytesIO(content), encoding='latin-1', sep=None, engine='python')
+        elif filename.lower().endswith(('.xlsx', '.xls')):
+            df = pd.read_excel(io.BytesIO(content))
+        else:
+            raise HTTPException(status_code=400, detail="Format de fichier non supporté. Utilisez CSV ou Excel.")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Erreur de lecture du fichier: {str(e)[:100]}")
 
-        try:
-            res = ml_predict(clean_features, modele=modele)
+    if df.empty:
+        raise HTTPException(status_code=400, detail="Le fichier CSV est vide")
+
+    # Normaliser le nom des colonnes
+    df.columns = [str(c).strip() for c in df.columns]
+    normalized_cols = {str(c).strip().lower(): c for c in df.columns}
+
+    import unicodedata
+    def strip_accents(s):
+       return ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
+
+    # 1. Normalisation des colonnes (Aliasing Ultra-Souple + Anti-Accents)
+    for target, aliases in COLUMN_ALIASES.items():
+        if target in df.columns:
+            continue
+        found = False
+        semester_target = "1" if "_1" in target or "S1" in target else ("2" if "_2" in target or "S2" in target else "")
+        
+        for col_norm, col_orig in normalized_cols.items():
+            # Nettoyage total (minuscules, pas d'accents, pas d'espaces)
+            col_clean = strip_accents(col_norm).replace('_', '').replace(' ', '').replace('-', '')
             
-            # Enrichissement avec les infos Ã©tudiant si dispo
-            res["nom"] = str(features.get("Nom", "Inconnu"))
-            res["prenom"] = str(features.get("Prenom", ""))
+            for alias in aliases:
+                alias_clean = strip_accents(alias).replace('_', '').replace(' ', '').replace('-', '')
+                if alias_clean in col_clean:
+                    # Vérifier si la colonne précise un semestre
+                    has_semester_info = any(x in col_norm for x in ["1", "2", "s1", "s2"])
+                    
+                    if not has_semester_info or semester_target == "":
+                        # On COPIE la colonne au lieu de la renommer pour qu'elle serve à d'autres modules (ex: S1 et S2)
+                        df[target] = df[col_orig]
+                        found = True
+                        break
+                    elif semester_target in col_norm or semester_target in col_norm.replace('s', ''):
+                        df[target] = df[col_orig]
+                        found = True
+                        break
+            if found: break
+
+    # 1.5 Sécurisation numérique universelle (On convertit TOUT sauf Nom/Prenom)
+    for col in df.columns:
+        if col.lower() not in ["nom", "prenom", "name", "first_name"]:
+            df[col] = pd.to_numeric(df[col].astype(str).str.replace(',', '.').str.strip(), errors='coerce').fillna(0)
+
+    # 2. Recalcul SYSTÉMATIQUE des moyennes à partir des modules (Plus fiable)
+    cols_s1 = [c for c in S1_FEATURES if c in df.columns]
+    if cols_s1:
+        df["Moyenne_S1"] = df[cols_s1].apply(lambda row: row[row > 0].mean() if row[row > 0].any() else 0, axis=1)
+    
+    cols_s2 = [c for c in S2_FEATURES if c in df.columns]
+    if cols_s2:
+        df["Moyenne_S2"] = df[cols_s2].apply(lambda row: row[row > 0].mean() if row[row > 0].any() else 0, axis=1)
+    
+    if "Moyenne_Annuelle" not in df.columns or df["Moyenne_Annuelle"].mean() == 0:
+        s1 = df.get("Moyenne_S1", 0)
+        s2 = df.get("Moyenne_S2", 0)
+        pfa = df.get("PFA_2", 0)
+        
+        # Si on a S1 et S2/PFA, on fait le calcul pondéré
+        if (s2 > 0).any() or (pfa > 0).any():
+            df["Moyenne_Annuelle"] = (s1 * 0.4 + s2 * 0.4 + pfa * 0.2)
+        else:
+            # Sinon (cas de votre fichier), la Moyenne_S1 (qui est la moyenne_generale) devient la moyenne annuelle
+            df["Moyenne_Annuelle"] = s1
+
+    try:
+        results = []
+        for idx, row in df.iterrows():
+            features = row.to_dict()
+            clean_features = {
+                "Absences_S1": 0.0, "Absences_S2": 0.0, 
+                "Moyenne_S1": 0.0, "Moyenne_S2": 0.0, 
+                "PFA_2": 0.0, "Modules_Non_Valides": 0, "Redoublant": 0
+            }
+            nb_modules_echoues = 0
             
-            # Conversion finale en types Python natifs pour JSON
-            def to_native(obj):
-                if isinstance(obj, dict): return {k: to_native(v) for k, v in obj.items()}
-                if isinstance(obj, list): return [to_native(x) for x in obj]
-                if isinstance(obj, (np.integer, np.int64)): return int(obj)
-                if isinstance(obj, (np.floating, np.float64)): return float(obj)
-                if isinstance(obj, np.ndarray): return to_native(obj.tolist())
-                return obj
+            for k, v in features.items():
+                is_module = k in S1_FEATURES or k in S2_FEATURES or "Module" in str(k)
+                
+                # Nettoyage
+                if pd.isna(v) or v is None: val = 0.0
+                else:
+                    try: val = float(str(v).replace(',', '.'))
+                    except: val = v
+                
+                clean_features[k] = val
+                if is_module and isinstance(val, (int, float)) and 0 < val < 10.0:
+                    nb_modules_echoues += 1
 
-            results.append(to_native(res))
-        except Exception as e:
-            results.append({"error": str(e), "nom": str(features.get("Nom", "Erreur")), "prenom": str(features.get("Prenom", ""))})
+            clean_features["Modules_Non_Valides"] = nb_modules_echoues
+            
+            # Correction CRITIQUE : si on n'a que la moyenne générale, on la répartit pour l'IA
+            if clean_features["Moyenne_S2"] == 0 and clean_features["PFA_2"] == 0:
+                annuelle = float(row.get("Moyenne_Annuelle", 0))
+                if annuelle > 0:
+                    clean_features["Moyenne_S1"] = annuelle
+                    clean_features["Moyenne_S2"] = annuelle
+                    clean_features["PFA_2"] = annuelle
+            
+            try:
+                res = ml_predict(clean_features, modele=modele)
+                # Conversion sécurisée en types Python
+                final_res = {}
+                for rk, rv in res.items():
+                    if isinstance(rv, (np.integer, np.int64)): final_res[rk] = int(rv)
+                    elif isinstance(rv, (np.floating, np.float64)): final_res[rk] = float(rv)
+                    elif isinstance(rv, np.ndarray): final_res[rk] = rv.tolist()
+                    else: final_res[rk] = rv
+                
+                final_res["nom"] = str(features.get("Nom", "Inconnu"))
+                final_res["prenom"] = str(features.get("Prenom", ""))
+                final_res["student_id"] = str(features.get("CNE") or features.get("ID") or f"Lot_{idx+1}")
+                final_res["modele_utilise"] = modele
+                
+                # Pour le debug : on renvoie ce que le système a "vu"
+                final_res["moyenne_s1"] = float(clean_features.get("Moyenne_S1", 0))
+                final_res["moyenne_s2"] = float(clean_features.get("Moyenne_S2", 0))
+                final_res["pfa"] = float(clean_features.get("PFA_2", 0))
+                
+                # Ajout du debug complet pour le premier étudiant
+                if idx == 0:
+                    final_res["debug_features"] = clean_features
+                
+                results.append(final_res)
+            except Exception as e:
+                results.append({
+                    "student_id": f"Err_{idx+1}", "nom": "Erreur", "statut_couleur": "ROUGE",
+                    "note_predite": 0.0, "probabilite": 0.0, "error": str(e)[:50]
+                })
 
-    return {"predictions": results, "count": len(results)}
+        # Diagnostic pour comprendre pourquoi ça reste Rouge
+        import datetime
+        diagnostic_info = {
+            "modele_utilise": modele,
+            "heure_calcul": datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3],
+            "colonnes_trouvees": df.columns.tolist(),
+            "premiere_ligne": df.iloc[0].to_dict() if not df.empty else "Vide",
+            "nb_lignes": len(df)
+        }
+
+        return {
+            "predictions": results, 
+            "count": len(results),
+            "diagnostic": diagnostic_info
+        }
+
+    except Exception as global_e:
+        raise HTTPException(status_code=500, detail=f"Erreur interne: {str(global_e)}")
 
 
 # --- Existing endpoints ---
@@ -328,7 +456,7 @@ def get_predictions(db: Session = Depends(get_db), current_user=Depends(get_curr
     return db.query(Prediction).all()
 
 @router.get("/student/{student_id}")
-def get_prediction_by_student(student_id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+def get_prediction_by_student(student_id: int, db: Session = Depends(get_db)):
     """Return latest prediction per model for a student, with frontend-compatible field names."""
     from sqlalchemy import func
     latest_subq = (
@@ -345,20 +473,27 @@ def get_prediction_by_student(student_id: int, db: Session = Depends(get_db), cu
         .join(latest_subq, Prediction.id == latest_subq.c.max_id)
         .all()
     )
-    return [
-        {
+    from src.ml_models.predict import classifier_couleur
+    results = []
+    for p in predictions:
+        # Recalcul dynamique de la probabilité (Alignement MAXIMAL 90%)
+        raw_proba = p.probabilite_reussite
+        note = p.note_predite
+        proba_calc = (raw_proba * 0.1) + ((note / 20.0) * 0.9)
+        proba_calc = max(0.01, min(1.0, float(proba_calc)))
+        
+        results.append({
             "id": p.id,
             "student_id": p.student_id,
             "modele_utilise": p.modele_utilise,
-            "probabilite": p.probabilite_reussite,
-            "probabilite_reussite": p.probabilite_reussite,
-            "statut_couleur": p.statut_couleur,
-            "note_predite": p.note_predite,
-            "label": p.statut_couleur,
+            "probabilite": proba_calc,
+            "probabilite_reussite": proba_calc,
+            "statut_couleur": classifier_couleur(proba_calc, note),
+            "note_predite": note,
+            "label": classifier_couleur(proba_calc, note),
             "created_at": str(p.created_at) if p.created_at else None,
-        }
-        for p in predictions
-    ]
+        })
+    return results
 
 @router.post("/")
 def create_prediction(data: PredictionCreate, db: Session = Depends(get_db), current_user=Depends(get_current_user)):

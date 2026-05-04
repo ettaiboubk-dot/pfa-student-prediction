@@ -10,26 +10,27 @@ import {
   getStudentPredictions, getStudentGrades,
   predictML
 } from "../services/predictionService";
+import { getModuleLabel } from "../utils/moduleMappings";
 
 // ── Couleurs selon statut ─────────────────────────────────────────────────────
 const STATUS_CONFIG = {
   VERT: {
-    label: "EXCELLENT", color: "#16a34a", bg: "#f0fdf4",
+    label: "RÉUSSITE (>=12)", color: "#16a34a", bg: "#f0fdf4",
     border: "#bbf7d0", badgeBg: "#dcfce7", badgeColor: "#15803d",
-    icon: "🎯", title: "Réussite prévue",
-    desc: "L'étudiant est sur la bonne voie pour réussir.",
+    icon: "🎯", title: "Excellent Profil",
+    desc: "Réussite probable avec une note ≥ 12/20.",
   },
   JAUNE: {
-    label: "MOYEN", color: "#d97706", bg: "#fffbeb",
+    label: "MOYEN (10-12)", color: "#d97706", bg: "#fffbeb",
     border: "#fde68a", badgeBg: "#fef3c7", badgeColor: "#b45309",
-    icon: "⚠️", title: "Suivi recommandé",
-    desc: "L'étudiant nécessite un suivi régulier.",
+    icon: "⚠️", title: "Passable / Moyen",
+    desc: "L'étudiant est entre 10 et 12, un suivi est conseillé.",
   },
   ROUGE: {
-    label: "À RISQUE", color: "#dc2626", bg: "#fff1f2",
+    label: "ÉCHEC (<10)", color: "#dc2626", bg: "#fff1f2",
     border: "#fecaca", badgeBg: "#fee2e2", badgeColor: "#b91c1c",
-    icon: "🚨", title: "Intervention urgente",
-    desc: "L'étudiant est en situation de risque d'échec.",
+    icon: "🚨", title: "Risque d'échec",
+    desc: "Note prédite inférieure à 10/20. Intervention urgente.",
   },
 };
 
@@ -40,26 +41,30 @@ const MODELE_LABELS = {
   LogisticRegression: "Régression Logistique",
 };
 
-const MODULES_S1 = [
-  { key: "Mathematiques_1", label: "Maths 1" },
-  { key: "Algorithmique_Prog", label: "Algo & Prog" },
-  { key: "Architecture_Ord", label: "Archi Ord." },
-  { key: "Electronique_Num", label: "Électronique" },
-  { key: "Reseaux_Info_1", label: "Réseaux 1" },
-  { key: "Anglais_Tech_1", label: "Anglais 1" },
-  { key: "Francais_Pro_1", label: "Français 1" },
-];
-
-const MODULES_S2 = [
-  { key: "Mathematiques_2", label: "Maths 2" },
-  { key: "Structures_Donnees", label: "Struct. Données" },
-  { key: "Systemes_Exploitation", label: "Sys. Exploit." },
-  { key: "Bases_Donnees", label: "Bases Données" },
-  { key: "Reseaux_Info_2", label: "Réseaux 2" },
-  { key: "Anglais_Tech_2", label: "Anglais 2" },
-  { key: "Francais_Pro_2", label: "Français 2" },
-  { key: "PFA_2", label: "PFA" },
-];
+const getModuleList = (filiere, semester) => {
+  if (semester === 1) {
+    return [
+      { key: "Mathematiques_1", label: getModuleLabel(filiere, "Mathematiques_1") },
+      { key: "Algorithmique_Prog", label: getModuleLabel(filiere, "Algorithmique_Prog") },
+      { key: "Architecture_Ord", label: getModuleLabel(filiere, "Architecture_Ord") },
+      { key: "Electronique_Num", label: getModuleLabel(filiere, "Electronique_Num") },
+      { key: "Reseaux_Info_1", label: getModuleLabel(filiere, "Reseaux_Info_1") },
+      { key: "Anglais_Tech_1", label: "Anglais 1" },
+      { key: "Francais_Pro_1", label: "Français 1" },
+    ];
+  } else {
+    return [
+      { key: "Mathematiques_2", label: getModuleLabel(filiere, "Mathematiques_2") },
+      { key: "Structures_Donnees", label: getModuleLabel(filiere, "Structures_Donnees") },
+      { key: "Systemes_Exploitation", label: getModuleLabel(filiere, "Systemes_Exploitation") },
+      { key: "Bases_Donnees", label: getModuleLabel(filiere, "Bases_Donnees") },
+      { key: "Reseaux_Info_2", label: getModuleLabel(filiere, "Reseaux_Info_2") },
+      { key: "Anglais_Tech_2", label: "Anglais 2" },
+      { key: "Francais_Pro_2", label: "Français 2" },
+      { key: "PFA_2", label: "PFA" },
+    ];
+  }
+};
 
 // ── Gauge Chart ───────────────────────────────────────────────────────────────
 const GaugeChart = ({ value, color }) => {
@@ -95,16 +100,20 @@ const CustomTooltip = ({ active, payload }) => {
 };
 
 // ── Grades Bar Chart ──────────────────────────────────────────────────────────
-const GradesBarChart = ({ grades, semester }) => {
-  const modules = semester === 1 ? MODULES_S1 : MODULES_S2;
-  const data = modules.map((m) => ({
-    label: m.label,
-    note: grades?.[m.key] ?? null,
-    fill: !grades?.[m.key] ? "#e5e7eb"
-      : grades[m.key] >= 14 ? "#16a34a"
-      : grades[m.key] >= 10 ? "#d97706"
-      : "#dc2626",
-  })).filter((d) => d.note !== null);
+const GradesBarChart = ({ grades, semester, filiere }) => {
+  const modules = getModuleList(filiere, semester);
+  const data = modules.map((m) => {
+    const note = grades?.[m.key];
+    const isMissing = note === null || note === undefined;
+    return {
+      label: m.label,
+      note: isMissing ? null : note,
+      fill: isMissing ? "#e5e7eb"
+        : note >= 12 ? "#16a34a"
+        : note >= 10 ? "#d97706"
+        : "#dc2626",
+    };
+  }).filter((d) => d.note !== null);
 
   if (!data.length) return (
     <p className="text-xs text-gray-400 text-center py-8">Aucune note disponible</p>
@@ -428,19 +437,19 @@ const PredictionPage = () => {
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="text-sm font-semibold text-gray-700">Notes Semestre 1</h3>
                         <span className="text-xs text-gray-400">
-                          Moy: <strong style={{ color: "#1e56a0" }}>{student.Moyenne_S1 ?? "—"}/20</strong>
+                          Moy: <strong style={{ color: "#1e56a0" }}>{(grades?.Moyenne_S1 ?? student.Moyenne_S1 ?? "—")}/20</strong>
                         </span>
                       </div>
-                      <GradesBarChart grades={student} semester={1} />
+                      <GradesBarChart grades={grades || student} semester={1} filiere={student.filiere} />
                     </div>
                     <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="text-sm font-semibold text-gray-700">Notes Semestre 2</h3>
                         <span className="text-xs text-gray-400">
-                          PFA: <strong style={{ color: "#1e56a0" }}>{student.PFA_2 ?? "—"}/20</strong>
+                          PFA: <strong style={{ color: "#1e56a0" }}>{(grades?.PFA_2 ?? student.PFA_2 ?? "—")}/20</strong>
                         </span>
                       </div>
-                      <GradesBarChart grades={student} semester={2} />
+                      <GradesBarChart grades={grades || student} semester={2} filiere={student.filiere} />
                     </div>
                   </div>
 
@@ -448,23 +457,24 @@ const PredictionPage = () => {
                   <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
                     <h3 className="text-sm font-semibold text-gray-700 mb-3">Détail complet des notes</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      {[{ title: "Semestre 1", modules: MODULES_S1 }, { title: "Semestre 2", modules: MODULES_S2 }].map((sem) => (
+                      {[{ title: "Semestre 1", modules: getModuleList(student.filiere, 1) }, { title: "Semestre 2", modules: getModuleList(student.filiere, 2) }].map((sem) => (
                         <div key={sem.title}>
                           <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{sem.title}</p>
                           <table className="w-full">
                             <tbody>
                               {sem.modules.map((m) => {
-                                const note = student[m.key];
-                                if (!note && note !== 0) return null;
-                                const color = note >= 14 ? "#16a34a" : note >= 10 ? "#d97706" : "#dc2626";
-                                const bg = note >= 14 ? "#dcfce7" : note >= 10 ? "#fef3c7" : "#fee2e2";
+                                const note = grades?.[m.key] ?? student[m.key];
+                                if (note === undefined || note === null || note === "") return null;
+                                const numeric = Number(note);
+                                const color = numeric >= 12 ? "#16a34a" : numeric >= 10 ? "#d97706" : "#dc2626";
+                                const bg = numeric >= 12 ? "#dcfce7" : numeric >= 10 ? "#fef3c7" : "#fee2e2";
                                 return (
                                   <tr key={m.key} className="border-b border-gray-50">
                                     <td className="py-1.5 text-xs text-gray-600">{m.label}</td>
                                     <td className="py-1.5 text-right">
                                       <span className="text-xs font-bold px-2 py-0.5 rounded-full"
                                         style={{ background: bg, color }}>
-                                        {note}/20
+                                        {numeric.toFixed(1)}/20
                                       </span>
                                     </td>
                                   </tr>
@@ -477,16 +487,17 @@ const PredictionPage = () => {
                     </div>
 
                     {/* Résumé */}
-                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-5 gap-3">
                       {[
-                        { label: "Moyenne S1", value: student.Moyenne_S1 },
-                        { label: "PFA (2ème année)", value: student.PFA_2 },
-                        { label: "Modules non validés", value: student.Modules_Non_Valides },
+                        { label: "Moyenne S1", value: grades?.Moyenne_S1 != null ? `${Number(grades.Moyenne_S1).toFixed(2)}/20` : student.Moyenne_S1 ? `${Number(student.Moyenne_S1).toFixed(2)}/20` : "—" },
+                        { label: "Moyenne S2", value: grades?.Moyenne_S2 != null ? `${Number(grades.Moyenne_S2).toFixed(2)}/20` : student.Moyenne_S2 ? `${Number(student.Moyenne_S2).toFixed(2)}/20` : "—" },
+                        { label: "Note PFA", value: grades?.PFA_2 != null ? `${Number(grades.PFA_2).toFixed(2)}/20` : student.PFA_2 ? `${Number(student.PFA_2).toFixed(2)}/20` : "—" },
+                        { label: "Modules NV", value: student.Modules_Non_Valides ?? 0 },
                         { label: "Redoublant", value: student.Redoublant ? "Oui" : "Non" },
                       ].map((item) => (
-                        <div key={item.label} className="text-center p-3 bg-gray-50 rounded-xl">
-                          <p className="text-xs text-gray-400 mb-1">{item.label}</p>
-                          <p className="text-sm font-bold text-gray-800">{item.value ?? "—"}</p>
+                        <div key={item.label} className="text-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                          <p className="text-[10px] text-gray-400 uppercase font-bold mb-1">{item.label}</p>
+                          <p className="text-sm font-bold text-gray-800">{item.value}</p>
                         </div>
                       ))}
                     </div>

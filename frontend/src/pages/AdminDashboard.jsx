@@ -102,23 +102,23 @@ export default function AdminDashboard() {
   };
 
   const getRiskLabel = (couleur) => {
-    if (couleur === "VERT") return "En bonne voie";
-    if (couleur === "JAUNE") return "À surveiller";
-    if (couleur === "ROUGE") return "À risque";
+    if (couleur === "VERT") return "Réussite (>=12)";
+    if (couleur === "JAUNE") return "Moyen (10-12)";
+    if (couleur === "ROUGE") return "À risque (<10)";
     return "Non évalué";
   };
 
   const pieData = [
-    { name: "Réussite", value: stats?.taux_reussite || 78, color: RISK_COLORS.success },
-    { name: "Moyen", value: Math.round((stats?.en_surveillance / (stats?.total_etudiants || 248)) * 100) || 17, color: RISK_COLORS.warning },
-    { name: "À risque", value: Math.round((stats?.a_risque / (stats?.total_etudiants || 248)) * 100) || 11, color: RISK_COLORS.danger },
+    { name: "Réussite", value: stats?.taux_reussite || 0, color: RISK_COLORS.success },
+    { name: "Moyen", value: stats?.total_etudiants ? Math.round((stats.en_surveillance / stats.total_etudiants) * 100) : 0, color: RISK_COLORS.warning },
+    { name: "À risque", value: stats?.total_etudiants ? Math.round((stats.a_risque / stats.total_etudiants) * 100) : 0, color: RISK_COLORS.danger },
   ];
 
   const statCards = [
-    { label: "Total étudiants", value: stats?.total_etudiants ?? "—", icon: "👥", color: "text-blue-600", bg: "bg-blue-50" },
-    { label: "Taux de réussite", value: stats?.taux_reussite ? `${stats.taux_reussite}%` : "—", icon: "✅", color: "text-green-600", bg: "bg-green-50" },
-    { label: "En surveillance", value: stats?.en_surveillance ?? "—", icon: "⚠️", color: "text-yellow-600", bg: "bg-yellow-50" },
-    { label: "À risque", value: stats?.a_risque ?? "—", icon: "🔴", color: "text-red-600", bg: "bg-red-50" },
+    { label: "Total étudiants", value: stats?.total_etudiants ?? 0, icon: "👥", color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "Taux de réussite", value: stats?.taux_reussite != null ? `${stats.taux_reussite}%` : "0%", icon: "✅", color: "text-green-600", bg: "bg-green-50" },
+    { label: "En surveillance", value: stats?.en_surveillance ?? 0, icon: "⚠️", color: "text-yellow-600", bg: "bg-yellow-50" },
+    { label: "À risque", value: stats?.a_risque ?? 0, icon: "🔴", color: "text-red-600", bg: "bg-red-50" },
   ];
 
   return (
@@ -156,29 +156,39 @@ export default function AdminDashboard() {
           {/* Pie */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
             <h2 className="text-sm font-semibold text-gray-700 mb-4">Répartition globale</h2>
-            <ResponsiveContainer width="100%" height={200}>
+            <ResponsiveContainer width="100%" height={220}>
               <PieChart>
-                <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} dataKey="value" label={({ name, value }) => `${name} ${value}%`} labelLine={false}>
-                  {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                <Pie 
+                  data={pieData} 
+                  cx="50%" 
+                  cy="50%" 
+                  innerRadius={60} 
+                  outerRadius={80} 
+                  dataKey="value" 
+                  label={({ name, value }) => value > 0 ? `${value}%` : ""}
+                  paddingAngle={5}
+                >
+                  {pieData.map((entry, i) => <Cell key={i} fill={entry.color} stroke="none" />)}
                 </Pie>
                 <Tooltip formatter={(v) => `${v}%`} />
+                <Legend verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
 
           {/* Bar by filiere */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <h2 className="text-sm font-semibold text-gray-700 mb-4">Par filière</h2>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={stats?.predictions_par_filiere || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                <XAxis dataKey="filiere" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="reussite" name="Réussite" fill={RISK_COLORS.success} radius={[4,4,0,0]} />
-                <Bar dataKey="moyen" name="Moyen" fill={RISK_COLORS.warning} radius={[4,4,0,0]} />
-                <Bar dataKey="risque" name="À risque" fill={RISK_COLORS.danger} radius={[4,4,0,0]} />
+            <h2 className="text-sm font-semibold text-gray-700 mb-4">Par filière (Nombre d'étudiants)</h2>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={stats?.predictions_par_filiere || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
+                <XAxis dataKey="filiere" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 500 }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
+                <Tooltip cursor={{ fill: '#f9fafb' }} />
+                <Legend verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
+                <Bar dataKey="reussite" name="Réussite" fill={RISK_COLORS.success} radius={[4,4,0,0]} minPointSize={4} />
+                <Bar dataKey="moyen" name="Moyen" fill={RISK_COLORS.warning} radius={[4,4,0,0]} minPointSize={4} />
+                <Bar dataKey="risque" name="À risque" fill={RISK_COLORS.danger} radius={[4,4,0,0]} minPointSize={4} />
               </BarChart>
             </ResponsiveContainer>
           </div>

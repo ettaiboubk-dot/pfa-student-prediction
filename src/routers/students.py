@@ -98,31 +98,56 @@ def _auto_predict(student_id: int, db: Session) -> Optional[Prediction]:
 
 def _grades_to_features(grades: list, student=None) -> dict:
     """Convertit les grades de la BDD en features pour le modèle ML.
-
-    Uses grade.matiere directly as feature name (matches model feature names).
+    Calcule les moyennes S1/S2 et extrait le PFA à partir des modules.
     """
     features = {}
-
+    
+    # 1. Extraction de tous les modules et détection du PFA
+    notes_s1 = []
+    notes_s2 = []
+    pfa_note = 12.0 # Valeur par défaut si non trouvé
+    
     for g in grades:
+        matiere_lower = (g.matiere or "").lower()
         features[g.matiere] = g.note
+        
+        # Extraction spécifique du PFA (Projet de fin d'année)
+        if "pfa" in matiere_lower or "projet" in matiere_lower:
+            pfa_note = g.note
+            features["PFA_2"] = g.note
+            
+        if g.semestre == "S1":
+            notes_s1.append(g.note)
+        elif g.semestre == "S2":
+            notes_s2.append(g.note)
 
-    notes_s1 = [g.note for g in grades if g.semestre == "S1"]
-    notes_s2 = [g.note for g in grades if g.semestre == "S2"]
-
-    if notes_s1:
-        features["Moyenne_S1"] = sum(notes_s1) / len(notes_s1)
-    if notes_s2:
-        features["Moyenne_S2"] = sum(notes_s2) / len(notes_s2)
-
+    # 2. Calcul des Facteurs Semestriels (Moyennes à partir des modules)
+    features["Moyenne_S1"] = sum(notes_s1) / len(notes_s1) if notes_s1 else 12.0
+    features["Moyenne_S2"] = sum(notes_s2) / len(notes_s2) if notes_s2 else 12.0
+    features["PFA_2"] = pfa_note
+    
+    # 3. Moyenne Annuelle et Comptage des échecs (Modules < 10)
     all_notes = [g.note for g in grades]
-    if all_notes:
-        features["Moyenne_Annuelle"] = sum(all_notes) / len(all_notes)
+    features["Moyenne_Annuelle"] = sum(all_notes) / len(all_notes) if all_notes else 12.0
+    
+    # Comptage RÉEL des modules < 10
+    nb_modules_echoues = len([n for n in all_notes if n < 10.0])
+    features["Modules_Non_Valides"] = nb_modules_echoues
 
     if student:
         features["Absences_S1"] = float(student.absences_s1 or 0)
         features["Absences_S2"] = float(student.absences_s2 or 0)
-        features["Modules_Non_Valides"] = int(student.modules_non_valides or 0)
+        # On utilise le comptage réel des modules s'il existe
+        features["Modules_Non_Valides"] = nb_modules_echoues if all_notes else int(student.modules_non_valides or 0)
         features["Redoublant"] = int(student.redoublant or 0)
+        features["filiere_key"] = (student.filiere or "").lower()
+        
+        from src.preprocessing.data_pipeline import FILIERE_MAP
+        features["Filiere_Code"] = FILIERE_MAP.get(features["filiere_key"], 0)
+        
+        features["Danger_Absences"] = 1 if (features["Absences_S1"] > 10 or features["Absences_S2"] > 10) else 0
+        features["Danger_Redoublant"] = features["Redoublant"]
+        features["Score_Danger"] = features["Danger_Absences"] + features["Danger_Redoublant"]
 
     return features
 
@@ -143,9 +168,22 @@ def liste_etudiants(
             return []
         query = query.filter(Student.filiere.in_(filieres))
 
-    # Filtre par filière si spécifié dans la requête
+    # Filtre par filière MÉTHODE EXACTE
     if filiere:
-        query = query.filter(Student.filiere == filiere)
+        # Mapping strict Label UI -> Valeur BDD
+        UI_TO_DB = {
+            "ISIC": "isic",
+            "CCN":  "ccn_cybersec",
+            "2ITE": "ite_genie_info",
+            "GC":   "genie_civil",
+            "GI":   "genie_industriel",
+            "G2E":  "gee_genie_electrique",
+        }
+        db_val = UI_TO_DB.get(filiere.upper())
+        if db_val:
+            query = query.filter(Student.filiere == db_val)
+        else:
+            query = query.filter(Student.filiere == filiere)
 
     students = query.limit(limit).all()
 
@@ -157,6 +195,27 @@ def liste_etudiants(
             .order_by(Prediction.created_at.desc())
             .first()
         )
+        
+        # Si aucune prédiction n'existe, on en génère une automatiquement
+        # OU si la prédiction existante est incohérente avec les nouveaux seuils
+        is_inconsistent = False
+        if last_pred:
+            n = last_pred.note_predite
+            p = last_pred.probabilite_reussite
+            status = last_pred.statut_couleur
+            
+            # Nouvelle règle ROUGE < 11
+            m_nv = last_pred.modules_non_valides or 0
+            is_red = (n < 11.0 or m_nv > 3)
+            is_green = (n >= 12.0 and m_nv <= 1)
+            is_yellow = not is_red and not is_green
+            
+            if (is_red and status != "ROUGE") or (is_green and status != "VERT") or (is_yellow and status != "JAUNE"):
+                is_inconsistent = True
+
+        if not last_pred or is_inconsistent:
+            last_pred = _auto_predict(s.id, db)
+
         result.append({
             "id": s.id,
             "nom": s.nom,

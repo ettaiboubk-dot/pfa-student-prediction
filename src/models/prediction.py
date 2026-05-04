@@ -13,6 +13,7 @@ class Prediction(Base):
     probabilite_reussite = Column(Float)   # ex: 0.87
     statut_couleur = Column(String(20))        # VERT, JAUNE, ROUGE
     note_predite = Column(Float, nullable=True)
+    modules_non_valides = Column(Integer, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     student = relationship("Student", back_populates="predictions")

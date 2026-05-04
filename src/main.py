@@ -78,6 +78,9 @@ def init_db():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    from src.services.prediction_service import ml_service
+    ml_service.load()
+    print("[STARTUP] ML models loaded")
     yield
 
 app = FastAPI(title="PFA Student Prediction API", lifespan=lifespan)

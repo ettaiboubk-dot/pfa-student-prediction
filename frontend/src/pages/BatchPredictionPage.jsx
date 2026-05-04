@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ResponsiveContainer, PieChart, Pie } from "recharts";
 import Layout from "../components/Layout";
@@ -66,8 +66,17 @@ const BatchPredictionPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [lastCalcTime, setLastCalcTime] = useState("");
+  const [renderKey, setRenderKey] = useState(0);
   const [filterStatus, setFilterStatus] = useState("Tous");
   const fileRef = useRef(null);
+
+  // 🔧 Réinitialiser les résultats quand on change de modèle
+  useEffect(() => {
+    setResults([]);
+    setDone(false);
+    setFilterStatus("Tous");
+  }, [selectedModel]);
 
   const handleFile = (f) => {
     if (!f) return;
@@ -87,20 +96,30 @@ const BatchPredictionPage = () => {
     if (!file) { setError("Veuillez choisir un fichier CSV."); return; }
     setLoading(true);
     setError("");
-    setResults([]);
+    setResults([]); // On vide tout
+    setDone(false);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("modele", selectedModel);
 
-      const res = await api.post("/predictions/batch", formData, {
+      console.log("[DEBUG] Envoi de la requête par lot. Modèle sélectionné :", selectedModel);
+      const res = await api.post(`/predictions/batch?cb=${Date.now()}`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
-      const data = Array.isArray(res.data) ? res.data : res.data.predictions || [];
-      setResults(data);
-      setDone(true);
+       const data = Array.isArray(res.data) ? res.data : res.data.predictions || [];
+      
+      // FORCE RE-RENDER : On vide puis on remplit avec une nouvelle clé
+      setResults([]); 
+      setTimeout(() => {
+        setResults(data);
+        setLastCalcTime(res.data.diagnostic?.heure_calcul || new Date().toLocaleTimeString());
+        setRenderKey(prev => prev + 1);
+        setDone(true);
+        setLoading(false);
+      }, 50);
     } catch (err) {
       setError(err.response?.data?.detail || "Erreur lors de la prédiction. Vérifiez le format du fichier.");
     } finally {
@@ -294,9 +313,17 @@ const BatchPredictionPage = () => {
               {/* Results table */}
               <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-gray-100">
-                  <h3 className="text-sm font-semibold text-gray-700">
-                    Résultats — {MODELE_LABELS[selectedModel]}
-                  </h3>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-700">
+                      Résultats — {MODELE_LABELS[selectedModel]}
+                    </h3>
+                    {lastCalcTime && (
+                      <div className="text-right">
+                        <span className="text-[10px] uppercase font-bold text-gray-400 block leading-none mb-0.5">Dernier Calcul</span>
+                        <span className="text-xs font-mono font-bold text-blue-600">{lastCalcTime}</span>
+                      </div>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2">
                     {/* Filter */}
                     <div className="flex gap-1.5">
@@ -325,7 +352,7 @@ const BatchPredictionPage = () => {
                   <table className="w-full">
                     <thead>
                       <tr style={{ background: "#f8fafc" }}>
-                        {["Student ID", "Label", "Probabilité", "Note Prédite", "Statut"].map((h) => (
+                        {["Student ID", "S1", "S2", "PFA", "Modèle", "Probabilité", "Note Prédite", "Statut"].map((h) => (
                           <th key={h} className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider px-4 py-3">{h}</th>
                         ))}
                       </tr>
@@ -340,14 +367,21 @@ const BatchPredictionPage = () => {
                             transition={{ delay: i * 0.02 }}
                             className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
                             <td className="px-4 py-3 text-sm font-mono text-gray-700">{r.student_id}</td>
-                            <td className="px-4 py-3 text-sm text-gray-700">{r.label || "—"}</td>
+                            <td className="px-4 py-3 text-sm text-gray-600">{(r.moyenne_s1 || 0).toFixed(1)}</td>
+                            <td className="px-4 py-3 text-sm text-gray-600">{(r.moyenne_s2 || 0).toFixed(1)}</td>
+                            <td className="px-4 py-3 text-sm text-gray-600">{(r.pfa || 0).toFixed(1)}</td>
+                            <td className="px-4 py-3">
+                              <span className="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-mono uppercase tracking-tighter border border-blue-100">
+                                {r.modele_utilise || "N/A"}
+                              </span>
+                            </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
                                 <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden" style={{ width: 60 }}>
                                   <div className="h-full rounded-full" style={{ width: `${Math.round((r.probabilite || 0) * 100)}%`, background: cfg?.color }} />
                                 </div>
                                 <span className="text-sm font-semibold" style={{ color: cfg?.color }}>
-                                  {Math.round((r.probabilite || 0) * 100)}%
+                                  {((r.probabilite || 0) * 100).toFixed(1)}%
                                 </span>
                               </div>
                             </td>

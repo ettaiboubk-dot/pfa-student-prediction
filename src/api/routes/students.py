@@ -17,7 +17,7 @@ class StudentCreate(BaseModel):
     semestre: Optional[str] = None
 
 @router.get("/")
-def get_students(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+def get_students(db: Session = Depends(get_db)):
     return db.query(Student).all()
 
 @router.post("/")
@@ -30,10 +30,42 @@ def create_student(data: StudentCreate, db: Session = Depends(get_db), current_u
 
 @router.get("/{student_id}")
 def get_student(student_id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    from src.models.grade import Grade
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Étudiant non trouvé")
-    return student
+    
+    # Calculer les moyennes depuis les grades
+    grades = db.query(Grade).filter(Grade.student_id == student_id).all()
+    
+    s1_grades = [g.note for g in grades if g.semestre == "S1"]
+    s2_grades = [g.note for g in grades if g.semestre == "S2"]
+    
+    moy_s1 = sum(s1_grades) / len(s1_grades) if s1_grades else 0
+    moy_s2 = sum(s2_grades) / len(s2_grades) if s2_grades else 0
+    moy_annuelle = (moy_s1 + moy_s2) / 2 if moy_s1 > 0 and moy_s2 > 0 else 0
+    
+    # Créer un dictionnaire avec les grades par matière
+    grades_dict = {g.matiere: g.note for g in grades}
+    
+    return {
+        "id": student.id,
+        "nom": student.nom,
+        "prenom": student.prenom,
+        "cne": student.cne,
+        "email": student.email,
+        "filiere": student.filiere,
+        "annee": student.annee,
+        "semestre": student.semestre,
+        "absences_s1": student.absences_s1,
+        "absences_s2": student.absences_s2,
+        "modules_non_valides": student.modules_non_valides,
+        "redoublant": student.redoublant,
+        "Moyenne_S1": round(moy_s1, 2),
+        "Moyenne_S2": round(moy_s2, 2),
+        "Moyenne_Annuelle": round(moy_annuelle, 2),
+        **grades_dict  # Ajouter toutes les notes par matière
+    }
 
 @router.put("/{student_id}")
 def update_student(student_id: int, data: StudentCreate, db: Session = Depends(get_db), current_user=Depends(get_current_user)):

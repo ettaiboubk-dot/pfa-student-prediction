@@ -8,11 +8,12 @@ import {
 } from "recharts";
 import api from "../services/api";
 import { getMyRecommendations, markAsRead } from "../services/recommendationService";
+import { getModuleLabel } from "../utils/moduleMappings";
 
 function getStatusInfo(couleur) {
-  if (couleur === "VERT")  return { label: "En bonne voie", color: "#22c55e", bg: "bg-green-50",  text: "text-green-700",  border: "border-green-200",  glow: "shadow-green-100" };
-  if (couleur === "JAUNE") return { label: "À surveiller",  color: "#f59e0b", bg: "bg-yellow-50", text: "text-yellow-700", border: "border-yellow-200", glow: "shadow-yellow-100" };
-  if (couleur === "ROUGE") return { label: "À risque",      color: "#ef4444", bg: "bg-red-50",    text: "text-red-700",   border: "border-red-200",   glow: "shadow-red-100" };
+  if (couleur === "VERT")  return { label: "Réussite (>=12)", color: "#22c55e", bg: "bg-green-50",  text: "text-green-700",  border: "border-green-200",  glow: "shadow-green-100" };
+  if (couleur === "JAUNE") return { label: "Moyen (10-12)",  color: "#f59e0b", bg: "bg-yellow-50", text: "text-yellow-700", border: "border-yellow-200", glow: "shadow-yellow-100" };
+  if (couleur === "ROUGE") return { label: "À risque (<10)",      color: "#ef4444", bg: "bg-red-50",    text: "text-red-700",   border: "border-red-200",   glow: "shadow-red-100" };
   return { label: "Non évalué", color: "#94a3b8", bg: "bg-gray-50", text: "text-gray-600", border: "border-gray-200", glow: "" };
 }
 
@@ -145,11 +146,11 @@ export default function StudentDashboard() {
   const unreadCount = recommendations.filter(r => !r.lu).length;
 
   const radarData = grades?.s2
-    ? Object.entries(grades.s2).map(([m, v]) => ({ module: m.replace(/_/g, " "), value: v }))
+    ? Object.entries(grades.s2).map(([m, v]) => ({ module: getModuleLabel(user?.filiere, m), value: v }))
     : [];
   const barDataS1 = grades?.s1
     ? Object.entries(grades.s1).map(([m, v]) => ({
-        module: m, note: v,
+        module: getModuleLabel(user?.filiere, m), note: v,
         fill: v >= 12 ? "#22c55e" : v >= 10 ? "#f59e0b" : "#ef4444"
       }))
     : [];
@@ -421,7 +422,7 @@ export default function StudentDashboard() {
                             const avg = s1 && s2 ? (s1 + s2) / 2 : s1 || s2;
                             return (
                               <tr key={module} className="hover:bg-gray-50 transition-colors">
-                                <td className="px-4 py-3 text-sm text-gray-700 font-medium">{module.replace(/_/g, " ")}</td>
+                                <td className="px-4 py-3 text-sm text-gray-700 font-medium">{getModuleLabel(user?.filiere, module)}</td>
                                 <td className="px-4 py-3 text-center">
                                   {s1 ? <span className={`text-sm font-bold ${s1 >= 12 ? "text-green-600" : s1 >= 10 ? "text-yellow-600" : "text-red-600"}`}>{s1}</span>
                                       : <span className="text-gray-300">—</span>}

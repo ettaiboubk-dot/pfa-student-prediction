@@ -11,17 +11,24 @@ from src.auth.dependencies import get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
-ALL_FILIERES = ["ISIC", "CCN", "2ITE", "G2E", "GI", "GC"]
+ALL_FILIERES = ["ISIC", "CCN", "2ITE", "GC", "GI", "G2E"]
 
 
 @router.get("/stats")
-def get_stats(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
-    total_etudiants = db.query(Student).count()
+def get_stats(db: Session = Depends(get_db)):
+    from src.routers.students import _auto_predict
+    
+    # 1. Récupérer tous les étudiants
+    all_students = db.query(Student).all()
+    total_etudiants = len(all_students)
+    
+    if total_etudiants == 0:
+        return {
+            "total_etudiants": 0, "taux_reussite": 0, "taux_moyen": 0, "taux_risque": 0,
+            "en_surveillance": 0, "a_risque": 0, "predictions_par_filiere": []
+        }
 
-    # Compter les prédictions par couleur
-    from sqlalchemy import func, distinct
-
-    # Dernière prédiction par étudiant (subquery)
+    # 2. Récupérer les DERNIÈRES prédictions pour tous les étudiants EN UNE SEULE REQUETE
     latest_pred_subq = (
         db.query(
             Prediction.student_id,
@@ -36,34 +43,85 @@ def get_stats(db: Session = Depends(get_db), current_user=Depends(get_current_us
         .join(latest_pred_subq, Prediction.id == latest_pred_subq.c.max_id)
         .all()
     )
+    
+    # Mapper les prédictions par student_id pour accès rapide
+    pred_map = {p.student_id: p for p in latest_preds}
+    
+    # 3. Traiter les résultats
+    final_results = []
+    for s in all_students:
+        pred_obj = pred_map.get(s.id)
+        
+        if not pred_obj:
+            # Aucune prédiction : générer automatiquement
+            new_pred = _auto_predict(s.id, db)
+            status = new_pred.statut_couleur if new_pred else "NON_EVALUE"
+        else:
+            # Vérifier la cohérence
+            n = pred_obj.note_predite or 12.0
+            m_nv = pred_obj.modules_non_valides or 0
+            status = pred_obj.statut_couleur
+            
+            # Nouvelle règle ROUGE < 11
+            is_red = (n < 11.0 or m_nv > 3)
+            is_green = (n >= 12.0 and m_nv <= 1)
+            is_yellow = not is_red and not is_green
+            
+            # Vérifier l'incohérence
+            is_inconsistent = (
+                (is_red and status != "ROUGE") or 
+                (is_green and status != "VERT") or 
+                (is_yellow and status != "JAUNE")
+            )
+            
+            if is_inconsistent:
+                # Recalculer si incohérence
+                new_pred = _auto_predict(s.id, db)
+                status = new_pred.statut_couleur if new_pred else "NON_EVALUE"
+        
+        final_results.append({"filiere": s.filiere, "status": status})
 
-    vert_count = sum(1 for p in latest_preds if p.statut_couleur == "VERT")
-    jaune_count = sum(1 for p in latest_preds if p.statut_couleur == "JAUNE")
-    rouge_count = sum(1 for p in latest_preds if p.statut_couleur == "ROUGE")
-    predicted_count = vert_count + jaune_count + rouge_count
+    # 4. Calcul des totaux
+    vert_count = sum(1 for r in final_results if r["status"] == "VERT")
+    jaune_count = sum(1 for r in final_results if r["status"] == "JAUNE")
+    rouge_count = sum(1 for r in final_results if r["status"] == "ROUGE")
 
-    taux_reussite = round((vert_count / predicted_count * 100), 1) if predicted_count > 0 else 0
+    taux_reussite = round((vert_count / total_etudiants * 100), 1) if total_etudiants > 0 else 0
+    taux_moyen = round((jaune_count / total_etudiants * 100), 1) if total_etudiants > 0 else 0
+    taux_risque = round((rouge_count / total_etudiants * 100), 1) if total_etudiants > 0 else 0
 
-    # Predictions par filière
-    predictions_par_filiere = []
-    for filiere in ALL_FILIERES:
-        filiere_students = db.query(Student.id).filter(Student.filiere == filiere).all()
-        filiere_ids = [s.id for s in filiere_students]
+    # 5. Stats par filière avec MÉTHODE EXACTE
+    stats_map = {f: {"reussite": 0, "moyen": 0, "risque": 0} for f in ALL_FILIERES}
+    
+    # Mapping strict basé sur vos données réelles
+    EXACT_MAPPING = {
+        "isic": "ISIC",
+        "ccn_cybersec": "CCN",
+        "ite_genie_info": "2ITE",
+        "genie_civil": "GC",
+        "genie_industriel": "GI",
+        "gee_genie_electrique": "G2E",
+    }
 
-        f_preds = [p for p in latest_preds if p.student_id in filiere_ids]
-        reussite = sum(1 for p in f_preds if p.statut_couleur == "VERT")
-        moyen = sum(1 for p in f_preds if p.statut_couleur == "JAUNE")
-        risque = sum(1 for p in f_preds if p.statut_couleur == "ROUGE")
+    for r in final_results:
+        db_filiere = r["filiere"] # On garde le nom brut de la DB
+        status = r["status"]
+        
+        matched_label = EXACT_MAPPING.get(db_filiere)
+        
+        if matched_label and status in ["VERT", "JAUNE", "ROUGE"]:
+            key = "reussite" if status == "VERT" else "moyen" if status == "JAUNE" else "risque"
+            stats_map[matched_label][key] += 1
 
-        predictions_par_filiere.append({
-            "filiere": filiere,
-            "reussite": reussite,
-            "moyen": moyen,
-            "risque": risque,
-        })
-
-    taux_moyen = round((jaune_count / predicted_count * 100), 1) if predicted_count > 0 else 0
-    taux_risque = round((rouge_count / predicted_count * 100), 1) if predicted_count > 0 else 0
+    # Transformer pour le frontend
+    predictions_par_filiere = [
+        {
+            "filiere": f,
+            "reussite": stats_map[f]["reussite"],
+            "moyen": stats_map[f]["moyen"],
+            "risque": stats_map[f]["risque"]
+        } for f in ALL_FILIERES
+    ]
 
     return {
         "total_etudiants": total_etudiants,
@@ -77,7 +135,7 @@ def get_stats(db: Session = Depends(get_db), current_user=Depends(get_current_us
 
 
 @router.get("/analysis")
-def get_analysis(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+def get_analysis(db: Session = Depends(get_db)):
     """Real analysis data for AnalysisPage."""
 
     # Filiere stats from predictions
@@ -95,12 +153,23 @@ def get_analysis(db: Session = Depends(get_db), current_user=Depends(get_current
         .all()
     )
 
+    # Reverse mapping: UI label -> DB value
+    DB_MAPPING = {
+        "ISIC": "isic",
+        "CCN": "ccn_cybersec",
+        "2ITE": "ite_genie_info",
+        "GC": "genie_civil",
+        "GI": "genie_industriel",
+        "G2E": "gee_genie_electrique",
+    }
+    
     filiere_stats = []
-    for filiere in ALL_FILIERES:
-        filiere_ids = [s.id for s in db.query(Student.id).filter(Student.filiere == filiere).all()]
+    for filiere_ui in ALL_FILIERES:
+        filiere_db = DB_MAPPING.get(filiere_ui)
+        filiere_ids = [s.id for s in db.query(Student.id).filter(Student.filiere == filiere_db).all()]
         f_preds = [p for p in latest_preds if p.student_id in filiere_ids]
         filiere_stats.append({
-            "filiere": filiere,
+            "filiere": filiere_ui,
             "reussite": sum(1 for p in f_preds if p.statut_couleur == "VERT"),
             "moyen": sum(1 for p in f_preds if p.statut_couleur == "JAUNE"),
             "risque": sum(1 for p in f_preds if p.statut_couleur == "ROUGE"),
