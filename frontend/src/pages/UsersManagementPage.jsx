@@ -34,30 +34,7 @@ const DEPARTEMENTS = {
   },
 };
 
-// ─── Mocks (remplacer par vrais appels API quand backend prêt) ─────────────────
-const MOCK_CHEFS_DEPT = [
-  { id: 10, prenom: "Mohammed", nom: "Benali", email: "m.benali@ensa.ma", role: "chef_departement_TRI",  departement: "TRI" },
-  { id: 11, prenom: "Fatima",   nom: "Zahra",  email: "f.zahra@ensa.ma",  role: "chef_departement_STIN", departement: "STIN" },
-];
-
-const MOCK_CHEFS_FILIERE = [
-  { id: 20, prenom: "Youssef",  nom: "Alaoui",  email: "y.alaoui@ensa.ma",  role: "chef_filiere_ISIC", filiere: "ISIC", departement: "TRI"  },
-  { id: 21, prenom: "Khadija",  nom: "Mansouri",email: "k.mansouri@ensa.ma", role: "chef_filiere_CCN",  filiere: "CCN",  departement: "TRI"  },
-  { id: 22, prenom: "Rachid",   nom: "Tazi",    email: "r.tazi@ensa.ma",    role: "chef_filiere_2ITE", filiere: "2ITE", departement: "TRI"  },
-  { id: 23, prenom: "Samira",   nom: "Idrissi", email: "s.idrissi@ensa.ma", role: "chef_filiere_G2E",  filiere: "G2E",  departement: "STIN" },
-  { id: 24, prenom: "Omar",     nom: "Chakir",  email: "o.chakir@ensa.ma",  role: "chef_filiere_GI",   filiere: "GI",   departement: "STIN" },
-  { id: 25, prenom: "Nadia",    nom: "El Fassi",email: "n.elfassi@ensa.ma", role: "chef_filiere_GC",   filiere: "GC",   departement: "STIN" },
-];
-
-// Tous les enseignants disponibles (pour picker)
-const MOCK_ENSEIGNANTS = [
-  { id: 30, prenom: "Hassan",   nom: "Bouchta",  email: "h.bouchta@ensa.ma"  },
-  { id: 31, prenom: "Laila",    nom: "Chraibi",  email: "l.chraibi@ensa.ma"  },
-  { id: 32, prenom: "Amine",    nom: "Douiri",   email: "a.douiri@ensa.ma"   },
-  { id: 33, prenom: "Zineb",    nom: "Elhilali", email: "z.elhilali@ensa.ma" },
-  { id: 34, prenom: "Karim",    nom: "Fennich",  email: "k.fennich@ensa.ma"  },
-  { id: 35, prenom: "Meryem",   nom: "Guessous", email: "m.guessous@ensa.ma" },
-];
+// Les données seront chargées dynamiquement via l'API
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function initials(prenom, nom) {
@@ -183,8 +160,12 @@ function ChangeChefModal({ type, target, enseignants, onClose, onSave }) {
 }
 
 // ─── Card Chef Département ─────────────────────────────────────────────────────
-function ChefDeptCard({ dept, chef, onChangeClick }) {
+function ChefDeptCard({ dept, chef, onChangeClick, allUsers }) {
   const cfg = DEPARTEMENTS[dept];
+  
+  // Fallback: if no chef assigned, maybe show someone who has the role but didn't match perfectly
+  const displayedChef = chef;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
@@ -206,34 +187,47 @@ function ChefDeptCard({ dept, chef, onChangeClick }) {
       {/* Chef info */}
       <div className="p-5">
         <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Chef de département</p>
-        {chef ? (
+        {displayedChef ? (
           <div className="flex items-center gap-4">
-            <Avatar prenom={chef.prenom} nom={chef.nom} color={cfg.color} />
+            <Avatar prenom={displayedChef.prenom} nom={displayedChef.nom} color={cfg.color} />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-gray-800">{chef.prenom} {chef.nom}</p>
-              <p className="text-xs text-gray-400 truncate">{chef.email}</p>
-              <span className={`mt-1 inline-block text-xs px-2 py-0.5 rounded-full font-medium ${cfg.bg} ${cfg.text}`}>
-                Chef Dép. {dept}
-              </span>
+              <p className="text-sm font-semibold text-gray-800">{displayedChef.prenom} {displayedChef.nom}</p>
+              <p className="text-xs text-gray-400 truncate">{displayedChef.email}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${displayedChef.is_active === "YES" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                  {displayedChef.is_active === "YES" ? "Actif" : "Désactivé"}
+                </span>
+                <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${cfg.bg} ${cfg.text}`}>
+                  Chef {dept}
+                </span>
+              </div>
             </div>
-            <button
-              onClick={() => onChangeClick(dept, chef)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-white transition-colors hover:opacity-90 flex-shrink-0"
-              style={{ backgroundColor: cfg.color }}
-            >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-              Changer
-            </button>
+            <div className="flex flex-col gap-1">
+              <button
+                onClick={() => onChangeClick(dept, displayedChef)}
+                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold text-white transition-colors hover:opacity-90 bg-[#1B3A6B]"
+              >
+                MODIFIER
+              </button>
+              {displayedChef.is_active === "YES" && (
+                <button
+                  onClick={() => onChangeClick(dept, displayedChef, "deactivate")}
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold text-white transition-colors hover:bg-red-600 bg-red-500"
+                >
+                  DÉSACTIVER
+                </button>
+              )}
+            </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3">
             <p className="text-sm text-gray-400 italic">Aucun chef assigné</p>
-            <button onClick={() => onChangeClick(dept, null)}
-              className="text-xs font-medium text-white px-3 py-2 rounded-xl"
-              style={{ backgroundColor: cfg.color }}>
-              Assigner
+            <button 
+              onClick={() => onChangeClick(dept, null, "assign")}
+              className="w-full py-2 rounded-xl text-xs font-bold text-white uppercase tracking-wider transition-all hover:shadow-md"
+              style={{ backgroundColor: cfg.color }}
+            >
+              Assigner un chef
             </button>
           </div>
         )}
@@ -286,28 +280,33 @@ function ChefFiliereCard({ filiere, chef, onChangeClick, deptColor }) {
           <Avatar prenom={chef.prenom} nom={chef.nom} color={color} size="w-9 h-9" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-gray-800">{chef.prenom} {chef.nom}</p>
-            <p className="text-xs text-gray-400 truncate">{chef.email}</p>
+            <p className="text-[10px] text-gray-400 truncate">{chef.email}</p>
+            <div className="flex gap-1 mt-1">
+              <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase ${chef.is_active === "YES" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                {chef.is_active === "YES" ? "Actif" : "OFF"}
+              </span>
+            </div>
           </div>
-          <button
-            onClick={() => onChangeClick(filiere.code, chef)}
-            className="p-2 rounded-xl text-gray-400 hover:text-white transition-colors flex-shrink-0"
-            style={{ "--hover-bg": color }}
-            onMouseEnter={e => { e.currentTarget.style.backgroundColor = color; e.currentTarget.style.color = "white"; }}
-            onMouseLeave={e => { e.currentTarget.style.backgroundColor = ""; e.currentTarget.style.color = ""; }}
-            title="Changer le chef de filière"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
-          </button>
+          <div className="flex flex-col gap-1">
+            <button onClick={() => onChangeClick(filiere.code, chef)} className="p-1.5 rounded-lg bg-gray-100 text-gray-500 hover:bg-[#1B3A6B] hover:text-white transition-all">
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+            </button>
+            {chef.is_active === "YES" && (
+              <button onClick={() => onChangeClick(filiere.code, chef, "deactivate")} className="p-1.5 rounded-lg bg-red-50 text-red-400 hover:bg-red-500 hover:text-white transition-all">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
+              </button>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3">
           <p className="text-sm text-gray-400 italic">Non assigné</p>
-          <button onClick={() => onChangeClick(filiere.code, null)}
-            className="text-xs font-medium text-white px-3 py-1.5 rounded-lg"
-            style={{ backgroundColor: color }}>
-            Assigner
+          <button 
+            onClick={() => onChangeClick(filiere.code, null, "assign")}
+            className="w-full py-1.5 rounded-lg text-[10px] font-bold text-white uppercase tracking-wider transition-all hover:shadow-sm"
+            style={{ backgroundColor: color }}
+          >
+            Assigner un chef
           </button>
         </div>
       )}
@@ -318,94 +317,116 @@ function ChefFiliereCard({ filiere, chef, onChangeClick, deptColor }) {
 // ─── Page principale ───────────────────────────────────────────────────────────
 export default function UsersManagementPage() {
   const { user, isAdmin, isChefDepartement } = useAuth();
+  const [allUsers, setAllUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modal, setModal] = useState(null); 
+  const [toast, setToast] = useState(null);
 
-  const [chefsDept, setChefsDept]       = useState(MOCK_CHEFS_DEPT);
-  const [chefsFiliere, setChefsFiliere] = useState(MOCK_CHEFS_FILIERE);
-  const [enseignants]                   = useState(MOCK_ENSEIGNANTS);
-  const [modal, setModal]               = useState(null); // { type, target, current }
-  const [toast, setToast]               = useState(null);
+  const fetchUsers = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get("/users");
+      setAllUsers(res.data);
+    } catch (err) {
+      showToast("Erreur lors du chargement des utilisateurs", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  // Quel département gère cet utilisateur ?
-  const visibleDepts = (isAdmin() || isChefDepartement())
-    ? (isChefDepartement() ? [myDept] : ["TRI", "STIN"])
-    : [];
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
-  // Filières visibles selon le rôle
-  
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3000);
   };
 
-  // ── Changer chef département (directeur_adjoint seulement) ──────────────────
-  const handleChangeChefDept = async (nouvelEnseignant) => {
-    const dept = modal.target;
+  // Logic for filtering users into categories
+  const chefsDept = allUsers.filter(u => 
+    String(u.role).toLowerCase().includes("chef_departement_")
+  );
+  const chefsFiliere = allUsers.filter(u => 
+    String(u.role).toLowerCase().includes("chef_filiere_")
+  );
+
+  const getChefDept = (dept) => chefsDept.find(u => 
+    String(u.role).toUpperCase().includes(dept.toUpperCase())
+  );
+  const getChefFiliere = (fcode) => chefsFiliere.find(u => 
+    String(u.role).toUpperCase().includes(fcode.toUpperCase())
+  );
+
+  // Determine which departments are visible to the current user
+  let visibleDepts = ["TRI", "STIN"];
+  if (isChefDepartement()) {
+    const myDept = user?.role?.includes("TRI") ? "TRI" : "STIN";
+    visibleDepts = [myDept];
+  }
+  const handleAction = async (action, userId, data = {}) => {
     try {
-      // TODO: await api.put(`/users/chef-departement/${dept}`, { user_id: nouvelEnseignant.id });
-      setChefsDept(prev => prev.map(c =>
-        c.departement === dept
-          ? { ...c, ...nouvelEnseignant, role: `chef_departement_${dept}`, departement: dept }
-          : c
-      ));
-      showToast(`Chef du département ${dept} mis à jour avec succès`);
-    } catch {
-      showToast("Erreur lors de la mise à jour", "error");
+      if (action === "deactivate") {
+        await api.delete(`/users/${userId}`);
+        showToast("Utilisateur désactivé");
+      } else {
+        await api.put(`/users/${userId}`, data);
+        showToast("Utilisateur mis à jour");
+      }
+      fetchUsers();
+      setModal(null);
+    } catch (err) {
+      showToast("Opération échouée", "error");
     }
-    setModal(null);
   };
 
-  // ── Changer chef filière (chef_departement ou directeur_adjoint) ────────────
-  const handleChangeChefFiliere = async (nouvelEnseignant) => {
-    const filiere = modal.target;
-    try {
-      // TODO: await api.put(`/users/chef-filiere/${filiere}`, { user_id: nouvelEnseignant.id });
-      setChefsFiliere(prev => prev.map(c =>
-        c.filiere === filiere
-          ? { ...c, ...nouvelEnseignant, role: `chef_filiere_${filiere}`, filiere }
-          : c
-      ));
-      showToast(`Chef de la filière ${filiere} mis à jour avec succès`);
-    } catch {
-      showToast("Erreur lors de la mise à jour", "error");
-    }
-    setModal(null);
-  };
-
-  const pageTitle = isAdmin()
-    ? "Gestion des utilisateurs"
-    : `Gestion des chefs de filière — Département ${myDept}`;
-
-  const pageSubtitle = isAdmin()
-    ? "Gérez les chefs de département et de filière"
-    : `Gérez les chefs de filière de votre département`;
+  const pageTitle = "Gestion des Utilisateurs";
+  const pageSubtitle = "Visualisez et gérez les comptes administratifs (Chefs de Dép. et Filière)";
 
   return (
     <Layout>
       <div className="p-6 space-y-8 max-w-5xl">
 
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">{pageTitle}</h1>
-          <p className="text-sm text-gray-500 mt-1">{pageSubtitle}</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800">{pageTitle}</h1>
+            <p className="text-sm text-gray-500 mt-1">{pageSubtitle}</p>
+          </div>
+          <button 
+            onClick={fetchUsers}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-xs font-bold transition-all"
+          >
+            <svg className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            ACTUALISER
+          </button>
         </div>
 
-        {/* ── SECTION CHEFS DE DÉPARTEMENT (directeur_adjoint uniquement) ── */}
+        {/* ── SECTION CHEFS DE DÉPARTEMENT ── */}
         {user?.role === "super_admin" && ( 
           <section className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-1 h-6 rounded-full bg-[#1B3A6B]" />
               <h2 className="text-base font-bold text-gray-700">Chefs de département</h2>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {["TRI", "STIN"].map(dept => (
-                <ChefDeptCard
-                  key={dept}
-                  dept={dept}
-                  chef={chefsDept.find(c => c.departement === dept)}
-                  onChangeClick={(d, current) => setModal({ type: "departement", target: d, current })}
-                />
-              ))}
-            </div>
+            {loading ? (
+              <div className="flex justify-center py-10">
+                 <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {["TRI", "STIN"].map(dept => (
+                  <ChefDeptCard
+                    key={dept}
+                    dept={dept}
+                    chef={getChefDept(dept)}
+                    onChangeClick={(d, current, action) => setModal({ action, target: d, current })}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -428,9 +449,9 @@ export default function UsersManagementPage() {
                   <ChefFiliereCard
                     key={filiere.code}
                     filiere={filiere}
-                    chef={chefsFiliere.find(c => c.filiere === filiere.code)}
+                    chef={getChefFiliere(filiere.code)}
                     deptColor={cfg.color}
-                    onChangeClick={(code, current) => setModal({ type: "filiere", target: code, current })}
+                    onChangeClick={(code, current, action) => setModal({ action, target: code, current })}
                   />
                 ))}
               </div>
@@ -439,15 +460,95 @@ export default function UsersManagementPage() {
         })}
       </div>
 
-      {/* Modal */}
-      {modal && (
-        <ChangeChefModal
-          type={modal.type}
-          target={modal.target}
-          enseignants={enseignants}
-          onClose={() => setModal(null)}
-          onSave={modal.type === "departement" ? handleChangeChefDept : handleChangeChefFiliere}
-        />
+      {/* Modal de modification simple (Exemple : changer le rôle ou activer) */}
+      {modal && modal.action !== "deactivate" && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+             <h2 className="text-lg font-bold text-gray-800 mb-2">{modal.action === "assign" ? "Assigner un nouveau poste" : "Modifier Utilisateur"}</h2>
+             {modal.action === "assign" && (
+               <div className="mb-4">
+                 <label className="text-xs font-bold text-gray-400 uppercase">Choisir un utilisateur existant</label>
+                 <select 
+                   onChange={e => {
+                     const selected = allUsers.find(u => u.id === parseInt(e.target.value));
+                     setModal({ ...modal, current: selected });
+                   }}
+                   className="w-full mt-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none bg-gray-50"
+                 >
+                    <option value="">-- Sélectionner un membre --</option>
+                    {allUsers.map(u => (
+                      <option key={u.id} value={u.id}>{u.prenom} {u.nom} ({u.email})</option>
+                    ))}
+                 </select>
+               </div>
+             )}
+             
+             <div className="space-y-4">
+               <div>
+                 <label className="text-xs font-bold text-gray-400 uppercase">Poste à assigner</label>
+                 <select 
+                   defaultValue={modal.current?.role || (modal.target ? (modal.target.length === 2 || modal.target.length === 3 || modal.target.length === 4 ? `chef_departement_${modal.target}` : `chef_filiere_${modal.target}`) : "")}
+                   onChange={e => (modal.newRole = e.target.value)}
+                   className="w-full mt-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none"
+                 >
+                    <option value="">-- Choisir un rôle --</option>
+                    <option value="super_admin">Super Admin</option>
+                    <option value="chef_departement_TRI">Chef Dép. TRI</option>
+                    <option value="chef_departement_STIN">Chef Dép. STIN</option>
+                    <option value="chef_filiere_ISIC">Chef Fil. ISIC</option>
+                    <option value="chef_filiere_CCN">Chef Fil. CCN</option>
+                    <option value="chef_filiere_2ITE">Chef Fil. 2ITE</option>
+                    <option value="chef_filiere_G2E">Chef Fil. G2E</option>
+                    <option value="chef_filiere_GI">Chef Fil. GI</option>
+                    <option value="chef_filiere_GC">Chef Fil. GC</option>
+                 </select>
+               </div>
+               <div>
+                 <label className="text-xs font-bold text-gray-400 uppercase">Statut</label>
+                 <select 
+                   defaultValue={modal.current?.is_active || "YES"}
+                   onChange={e => (modal.newStatus = e.target.value)}
+                   className="w-full mt-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none"
+                 >
+                    <option value="YES">Actif</option>
+                    <option value="NO">Désactivé</option>
+                 </select>
+               </div>
+             </div>
+             <div className="flex gap-3 mt-6">
+                <button onClick={() => setModal(null)} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm">Annuler</button>
+                <button 
+                  onClick={() => handleAction("update", modal.current?.id, { role: modal.newRole || modal.current?.role, is_active: modal.newStatus || modal.current?.is_active })}
+                  disabled={!modal.current}
+                  className="flex-1 py-2.5 rounded-xl bg-[#1B3A6B] text-white text-sm font-bold disabled:opacity-50"
+                >
+                  Sauvegarder
+                </button>
+             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Désactivation */}
+      {modal && modal.action === "deactivate" && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl text-center">
+             <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+             </div>
+             <h2 className="text-lg font-bold text-gray-800">Désactiver le compte ?</h2>
+             <p className="text-sm text-gray-500 mt-2">L'utilisateur {modal.current.prenom} ne pourra plus se connecter.</p>
+             <div className="flex gap-3 mt-6">
+                <button onClick={() => setModal(null)} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm">Annuler</button>
+                <button 
+                  onClick={() => handleAction("deactivate", modal.current.id)}
+                  className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold"
+                >
+                  Désactiver
+                </button>
+             </div>
+          </div>
+        </div>
       )}
 
       {/* Toast */}

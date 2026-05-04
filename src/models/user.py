@@ -19,14 +19,14 @@ class RoleEnum(str, enum.Enum):
 ROLE_FILIERES = {
     RoleEnum.super_admin:           None,
     RoleEnum.directeur_adjoint:     None,
-    RoleEnum.chef_departement_STIN: ["G2E", "GC", "GI"],
-    RoleEnum.chef_departement_TRI:  ["ISIC", "2ITE", "CCN"],
-    RoleEnum.chef_filiere_G2E:      ["G2E"],
-    RoleEnum.chef_filiere_GC:       ["GC"],
-    RoleEnum.chef_filiere_GI:       ["GI"],
-    RoleEnum.chef_filiere_ISIC:     ["ISIC"],
-    RoleEnum.chef_filiere_2ITE:     ["2ITE"],
-    RoleEnum.chef_filiere_CCN:      ["CCN"],
+    RoleEnum.chef_departement_STIN: ["gee_genie_electrique", "genie_civil", "genie_industriel"],
+    RoleEnum.chef_departement_TRI:  ["isic", "ite_genie_info", "ccn_cybersec"],
+    RoleEnum.chef_filiere_G2E:      ["gee_genie_electrique"],
+    RoleEnum.chef_filiere_GC:       ["genie_civil"],
+    RoleEnum.chef_filiere_GI:       ["genie_industriel"],
+    RoleEnum.chef_filiere_ISIC:     ["isic"],
+    RoleEnum.chef_filiere_2ITE:     ["ite_genie_info"],
+    RoleEnum.chef_filiere_CCN:      ["ccn_cybersec"],
     RoleEnum.etudiant:              [],
 }
 
@@ -41,4 +41,5 @@ class User(Base):
     role            = Column(Enum(RoleEnum), default=RoleEnum.etudiant)
     filiere         = Column(String(20), nullable=True)
     student_id      = Column(Integer, nullable=True)
+    is_active       = Column(Enum("YES", "NO"), default="YES")
     created_at      = Column(DateTime, default=datetime.utcnow)

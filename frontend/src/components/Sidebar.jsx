@@ -68,7 +68,7 @@ const ALL_NAV = [
   {
     icon: icons.admin,
     label: "Administration",
-    path: "/admin",
+    path: "/administration",
     roles: ["super_admin", "directeur_adjoint", "chef_departement", "chef_filiere"],
   },
 ];

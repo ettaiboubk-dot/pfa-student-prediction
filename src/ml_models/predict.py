@@ -45,7 +45,7 @@ PROFIL_DESCRIPTIONS = {
     0: "L'étudiant est très régulier, pratiquement aucune absence. Attitude exemplaire.",
     1: "L'étudiant est globalement assidu avec quelques absences ponctuelles.",
     2: "Le nombre d'absences est préoccupant. Un suivi est recommandé.",
-    3: "Absentéisme chronique détecté. Intervention urgente nécessaire.",
+    3: "Absentéiste chronique détecté. Intervention urgente nécessaire.",
 }
 
 
@@ -198,7 +198,7 @@ def recommandations(couleur: str, facteurs: list) -> list:
     return recs
 
 
-def predict(features_dict: dict, modele: str = "LogisticRegression") -> dict:
+def predict(features_dict: dict, modele: str = "RandomForest") -> dict:
     """
     Prédiction classique réussite 1A/2A avec profil comportemental.
     """
@@ -291,8 +291,6 @@ def predict(features_dict: dict, modele: str = "LogisticRegression") -> dict:
     if not moy_annuelle:
         moy_annuelle = (moy_s1 + moy_s2) / 2 if (moy_s1 > 0 and moy_s2 > 0) else note_predite
 
-    modules_nv = int(features_dict.get("Modules_Non_Valides", 0) or 0)
-
     conditions = {
         "moy_ok":           bool(float(moy_annuelle) >= 12.0),
         "mod_ok":           bool(float(modules_nv or 0) <= 3),
@@ -302,7 +300,6 @@ def predict(features_dict: dict, modele: str = "LogisticRegression") -> dict:
         "redoublant_danger": bool(int(redoublant) == 1),
     }
 
-    couleur = classifier_couleur(proba, note_predite)
     comportement = profil_comportement(abs_s1, abs_s2, redoublant)
     facteurs     = top_facteurs_risque({**features_dict, "Moyenne_Annuelle": moy_annuelle}, couleur)
     recs         = recommandations(couleur, facteurs)
@@ -460,7 +457,7 @@ def diagnostiquer_causes_echec(features_dict: dict, filiere_key: str = "ite") ->
     return {"etudiant_a_risque": len(causes) > 0, "causes": causes, "nb_causes": len(causes), "severite_globale": sev_g}
 
 
-def predict_batch(students: list, modele: str = "LogisticRegression") -> list:
+def predict_batch(students: list, modele: str = "RandomForest") -> list:
     """Prediction classique pour plusieurs etudiants."""
     return [predict(s, modele) for s in students]
 

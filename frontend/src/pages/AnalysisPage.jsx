@@ -46,22 +46,31 @@ const StatCard = ({ label, value, sub, color, icon, delay }) => (
 const AnalysisPage = () => {
   const [stats, setStats] = useState(null);
   const [analysis, setAnalysis] = useState(null);
+  const [filiere, setFiliere] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const filieres = ["ISIC", "CCN", "2ITE", "GC", "GI", "G2E"];
 
   useEffect(() => {
-    api.get("/dashboard/stats")
+    setLoading(true);
+    const query = filiere ? `?filiere=${filiere}` : "";
+    
+    api.get(`/dashboard/stats${query}`)
       .then((res) => setStats(res.data))
       .catch(() => setStats({ total_etudiants: 0, taux_reussite: 0, taux_moyen: 0, taux_risque: 0 }));
 
-    api.get("/dashboard/analysis")
+    api.get(`/dashboard/analysis${query}`)
       .then((res) => setAnalysis(res.data))
-      .catch(() => setAnalysis(null));
-  }, []);
+      .catch(() => setAnalysis(null))
+      .finally(() => setLoading(false));
+  }, [filiere]);
 
   const filiereStats = analysis?.filiere_stats || [];
+  const deptStats = analysis?.dept_stats || [];
+  const yearStats = analysis?.year_stats || [];
   const moduleAvg = analysis?.module_averages || [];
   const radarData = analysis?.radar_data || [];
   const absencesData = analysis?.absences_data || [];
-  const correlationData = analysis?.correlation_data || [];
 
   return (
     <Layout>
@@ -70,7 +79,19 @@ const AnalysisPage = () => {
           className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-800">Visualisation et Analyse</h1>
-            <p className="text-sm text-gray-400 mt-0.5">Statistiques detaillees basees sur les donnees reelles</p>
+            <p className="text-sm text-gray-400 mt-0.5">Statistiques détaillées basées sur les données réelles</p>
+          </div>
+          <div className="flex items-center gap-3 bg-white p-2 rounded-xl border border-gray-100 shadow-sm">
+            <span className="text-xs font-bold text-gray-400 uppercase ml-2">Filtrer par Filière:</span>
+            <select 
+              value={filiere} 
+              onChange={(e) => setFiliere(e.target.value)}
+              className="bg-gray-50 border-none text-sm font-bold text-gray-700 py-1.5 px-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-100 transition-all"
+            >
+              <option value="">Toutes les filières</option>
+              {filieres.map(f => <option key={f} value={f}>{f}</option>)}
+            </select>
+            {loading && <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mr-2" />}
           </div>
         </motion.div>
 
@@ -88,27 +109,61 @@ const AnalysisPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
             className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-gray-700 mb-4">Repartition par filiere</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-4">Répartition par Filière</h2>
             <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={filiereStats.length > 0 ? filiereStats : []} barSize={20}>
+              <BarChart data={filiereStats} barSize={20}>
                 <XAxis dataKey="filiere" tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
                 <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
                 <Legend formatter={(v) => <span className="text-xs text-gray-500">{v}</span>} />
-                <Bar dataKey="reussite" name="Réussite (>=12)" stackId="a" fill="#16a34a" />
-                <Bar dataKey="moyen"    name="Moyen (10-12)"    stackId="a" fill="#d97706" />
-                <Bar dataKey="risque"   name="À risque (<10)"   stackId="a" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="reussite" name="Réussite" stackId="a" fill="#16a34a" />
+                <Bar dataKey="moyen"    name="Moyen"    stackId="a" fill="#d97706" />
+                <Bar dataKey="risque"   name="À risque"   stackId="a" fill="#dc2626" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}
             className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-gray-700 mb-4">Moyenne par module</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-4">Répartition par Département</h2>
             <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={moduleAvg.length > 0 ? moduleAvg : []} barSize={14} layout="vertical">
+              <BarChart data={deptStats} barSize={40}>
+                <XAxis dataKey="dept" tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
+                <Legend formatter={(v) => <span className="text-xs text-gray-500">{v}</span>} />
+                <Bar dataKey="reussite" name="Réussite" stackId="a" fill="#16a34a" />
+                <Bar dataKey="moyen"    name="Moyen"    stackId="a" fill="#d97706" />
+                <Bar dataKey="risque"   name="À risque"   stackId="a" fill="#dc2626" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </motion.div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38 }}
+            className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <h2 className="text-sm font-semibold text-gray-700 mb-4">Performance par Année</h2>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={yearStats} barSize={40}>
+                <XAxis dataKey="year" tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
+                <Legend formatter={(v) => <span className="text-xs text-gray-500">{v}</span>} />
+                <Bar dataKey="reussite" name="Réussite" stackId="a" fill="#16a34a" />
+                <Bar dataKey="moyen"    name="Moyen"    stackId="a" fill="#d97706" />
+                <Bar dataKey="risque"   name="À risque"   stackId="a" fill="#dc2626" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </motion.div>
+
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
+            className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <h2 className="text-sm font-semibold text-gray-700 mb-4">Moyenne par Module</h2>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={moduleAvg} barSize={14} layout="vertical">
                 <XAxis type="number" domain={[0, 20]} tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="module" tick={{ fontSize: 10, fill: "#6b7280" }} axisLine={false} tickLine={false} width={65} />
+                <YAxis type="category" dataKey="module" tick={{ fontSize: 10, fill: "#6b7280" }} axisLine={false} tickLine={false} width={80} />
                 <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
                 <Bar dataKey="moyenne" name="Moyenne" radius={[0, 4, 4, 0]}>
                   {moduleAvg.map((entry, i) => (
@@ -119,6 +174,7 @@ const AnalysisPage = () => {
             </ResponsiveContainer>
           </motion.div>
         </div>
+
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
@@ -151,49 +207,6 @@ const AnalysisPage = () => {
             </ResponsiveContainer>
           </motion.div>
         </div>
-
-        {correlationData.length > 0 && (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
-            className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-gray-700 mb-4">Correlation modules et reussite</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr style={{ background: "#f8fafc" }}>
-                    {["Module", "Moyenne promo", "Taux reussite", "Impact"].map((h) => (
-                      <th key={h} className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider px-4 py-3">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {correlationData.map((row, i) => {
-                    const impactColor = row.impact === "Tres eleve" ? "#dc2626" : row.impact === "Eleve" ? "#d97706" : row.impact === "Modere" ? "#1e56a0" : "#6b7280";
-                    const impactBg = row.impact === "Tres eleve" ? "#fee2e2" : row.impact === "Eleve" ? "#fef3c7" : row.impact === "Modere" ? "#eff6ff" : "#f9fafb";
-                    return (
-                      <tr key={i} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3 text-sm font-medium text-gray-800">{row.module}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600">{row.moyenne}/20</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-20 h-2 bg-gray-100 rounded-full overflow-hidden">
-                              <div className="h-full rounded-full" style={{ width: `${row.correlation * 100}%`, background: impactColor }} />
-                            </div>
-                            <span className="text-xs font-semibold text-gray-500">{(row.correlation * 100).toFixed(0)}%</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: impactBg, color: impactColor }}>
-                            {row.impact}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </motion.div>
-        )}
       </div>
     </Layout>
   );

@@ -5,6 +5,7 @@ from src.utils.database import get_db
 from src.models.user import User
 from src.auth.jwt import create_access_token
 from src.auth.dependencies import get_current_user
+from src.utils.logger import log_connection
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -41,7 +42,14 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
 def login(data: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
     if not user or not pwd_context.verify(data.password, user.hashed_password):
+        log_connection(db, data.email, "Unknown", "FAILURE")
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    
+    if hasattr(user, "is_active") and user.is_active == "NO":
+        log_connection(db, data.email, user.role.value, "FAILURE_DEACTIVATED", user_id=user.id)
+        raise HTTPException(status_code=403, detail="Ce compte a été désactivé")
+    
+    log_connection(db, user.email, user.role.value, "SUCCESS", user_id=user.id)
     
     token = create_access_token({
         "sub": user.email,

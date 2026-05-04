@@ -48,29 +48,6 @@ const FILIERE_COLORS = {
   G2E: "#f97316", GI: "#10b981", GC: "#f59e0b",
 };
 
-// ─── Mocks logs ────────────────────────────────────────────────────────────────
-const MOCK_LOGS_CONNEXION = [
-  { id: 1,  user: "Mohammed Benali",   role: "chef_departement_TRI",  action: "Connexion",       date: "2025-04-20T08:32:00", ip: "192.168.1.12", status: "success" },
-  { id: 2,  user: "Youssef Alaoui",    role: "chef_filiere_ISIC",     action: "Connexion",       date: "2025-04-20T08:45:00", ip: "192.168.1.23", status: "success" },
-  { id: 3,  user: "Inconnu",           role: "—",                     action: "Tentative échouée",date: "2025-04-20T09:10:00", ip: "10.0.0.45",    status: "error" },
-  { id: 4,  user: "Fatima Zahra",      role: "chef_departement_STIN", action: "Connexion",       date: "2025-04-20T09:15:00", ip: "192.168.1.34", status: "success" },
-  { id: 5,  user: "Samira Idrissi",    role: "chef_filiere_G2E",      action: "Connexion",       date: "2025-04-20T10:00:00", ip: "192.168.1.56", status: "success" },
-  { id: 6,  user: "Rachid Tazi",       role: "chef_filiere_2ITE",     action: "Déconnexion",     date: "2025-04-20T11:30:00", ip: "192.168.1.78", status: "info" },
-  { id: 7,  user: "Inconnu",           role: "—",                     action: "Tentative échouée",date: "2025-04-19T22:05:00", ip: "85.12.34.56",  status: "error" },
-  { id: 8,  user: "Khadija Mansouri",  role: "chef_filiere_CCN",      action: "Connexion",       date: "2025-04-19T14:20:00", ip: "192.168.1.90", status: "success" },
-];
-
-const MOCK_LOGS_ACTIONS = [
-  { id: 1,  user: "Youssef Alaoui",    role: "chef_filiere_ISIC",     action: "Ajout étudiant",           cible: "Mehdi Barka — ISIC",        date: "2025-04-20T08:50:00" },
-  { id: 2,  user: "Mohammed Benali",   role: "chef_departement_TRI",  action: "Modification chef filière", cible: "CCN → Rachid Tazi",         date: "2025-04-20T09:05:00" },
-  { id: 3,  user: "Fatima Zahra",      role: "chef_departement_STIN", action: "Import étudiants Excel",    cible: "28 étudiants — G2E",        date: "2025-04-20T09:20:00" },
-  { id: 4,  user: "Samira Idrissi",    role: "chef_filiere_G2E",      action: "Envoi recommandation",      cible: "Sara Douiri — G2E",         date: "2025-04-20T10:15:00" },
-  { id: 5,  user: "Khadija Mansouri",  role: "chef_filiere_CCN",      action: "Prédiction générée",        cible: "Omar Chakir — CCN",         date: "2025-04-20T10:45:00" },
-  { id: 6,  user: "Mohammed Benali",   role: "chef_departement_TRI",  action: "Suppression étudiant",      cible: "Ali Hassan — ISIC",         date: "2025-04-19T15:30:00" },
-  { id: 7,  user: "Rachid Tazi",       role: "chef_filiere_2ITE",     action: "Modification étudiant",     cible: "Nadia Alami — 2ITE",        date: "2025-04-19T16:00:00" },
-  { id: 8,  user: "Samira Idrissi",    role: "chef_filiere_G2E",      action: "Envoi recommandation",      cible: "Khalid Bennis — G2E",       date: "2025-04-19T17:10:00" },
-];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function formatDate(iso) {
   const d = new Date(iso);
@@ -79,7 +56,17 @@ function formatDate(iso) {
 
 function RoleBadge({ role }) {
   const cfg = PERIMETRE[role];
-  if (!cfg) return <span className="text-xs text-gray-400">{role || "—"}</span>;
+  if (!cfg) {
+    // Check for partial match (e.g. chef_departement_TRI)
+    const key = Object.keys(PERIMETRE).find(k => role?.includes(k) || k.includes(String(role)));
+    const matchedCfg = PERIMETRE[key];
+    if (matchedCfg) return (
+      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${matchedCfg.bg} ${matchedCfg.text}`}>
+        {matchedCfg.label}
+      </span>
+    );
+    return <span className="text-xs text-gray-400 capitalize">{String(role || "—").replace(/_/g, " ")}</span>;
+  }
   return (
     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${cfg.bg} ${cfg.text}`}>
       {cfg.label}
@@ -88,8 +75,8 @@ function RoleBadge({ role }) {
 }
 
 function StatusDot({ status }) {
-  if (status === "success") return <span className="w-2 h-2 rounded-full bg-green-400 inline-block" />;
-  if (status === "error")   return <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />;
+  if (status?.includes("SUCCESS")) return <span className="w-2 h-2 rounded-full bg-green-400 inline-block" />;
+  if (status?.includes("FAILURE"))   return <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />;
   return <span className="w-2 h-2 rounded-full bg-gray-300 inline-block" />;
 }
 
@@ -100,6 +87,39 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState("perimetre");
   const [filterStatus, setFilterStatus] = useState("all");
   const [searchLogs, setSearchLogs] = useState("");
+  
+  const [connLogs, setConnLogs] = useState([]);
+  const [actionLogs, setActionLogs] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === "connexions") fetchConnLogs();
+    if (activeTab === "actions") fetchActionLogs();
+  }, [activeTab]);
+
+  const fetchConnLogs = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get("/administration/logs/connections");
+      setConnLogs(res.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchActionLogs = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get("/administration/logs/actions");
+      setActionLogs(res.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const perimetre = PERIMETRE[user?.role] || null;
   const allowedFilieres = getAllowedFilieres();
@@ -107,24 +127,15 @@ export default function AdminPage() {
     ? ["ISIC", "CCN", "2ITE", "G2E", "GI", "GC"]
     : allowedFilieres;
 
-  // Filtrer logs connexion selon le rôle et la recherche
-  const logsConnexion = MOCK_LOGS_CONNEXION.filter(l => {
-    const matchSearch = !searchLogs || `${l.user} ${l.action} ${l.ip}`.toLowerCase().includes(searchLogs.toLowerCase());
-    const matchStatus = filterStatus === "all" || l.status === filterStatus;
+  // Filtrer logs connexion
+  const filteredConnLogs = connLogs.filter(l => {
+    const matchSearch = !searchLogs || `${l.user_name} ${l.email} ${l.ip_address}`.toLowerCase().includes(searchLogs.toLowerCase());
+    const matchStatus = filterStatus === "all" || l.status.toLowerCase().includes(filterStatus.toLowerCase());
     return matchSearch && matchStatus;
   });
 
-  const logsActions = MOCK_LOGS_ACTIONS.filter(l => {
-    const matchSearch = !searchLogs || `${l.user} ${l.action} ${l.cible}`.toLowerCase().includes(searchLogs.toLowerCase());
-    // Filtrer selon périmètre : chefs de filière voient uniquement leurs actions
-    if (isChefFiliere()) {
-      const myFiliere = user.role.replace("chef_filiere_", "");
-      return matchSearch && l.cible?.includes(myFiliere);
-    }
-    if (isChefDepartement()) {
-      const myFilieres = allowedFilieres || [];
-      return matchSearch && myFilieres.some(f => l.cible?.includes(f));
-    }
+  const filteredActionLogs = actionLogs.filter(l => {
+    const matchSearch = !searchLogs || `${l.user_name} ${l.action_type} ${l.target_object}`.toLowerCase().includes(searchLogs.toLowerCase());
     return matchSearch;
   });
 
@@ -136,9 +147,9 @@ export default function AdminPage() {
 
   // Stats rapides
   const statsConnexion = {
-    total:   MOCK_LOGS_CONNEXION.length,
-    success: MOCK_LOGS_CONNEXION.filter(l => l.status === "success").length,
-    errors:  MOCK_LOGS_CONNEXION.filter(l => l.status === "error").length,
+    total:   connLogs.length,
+    success: connLogs.filter(l => l.status === "SUCCESS").length,
+    errors:  connLogs.filter(l => l.status.includes("FAILURE")).length,
   };
 
   return (
@@ -340,27 +351,27 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
-                    {logsConnexion.length === 0 ? (
-                      <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400 text-sm">Aucun log trouvé</td></tr>
-                    ) : logsConnexion.map(l => (
+                    {filteredConnLogs.length === 0 ? (
+                      <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400 text-sm">{loading ? "Chargement..." : "Aucun log trouvé"}</td></tr>
+                    ) : filteredConnLogs.map(l => (
                       <tr key={l.id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <StatusDot status={l.status} />
                             <span className={`text-xs font-medium ${
-                              l.status === "success" ? "text-green-600"
-                              : l.status === "error" ? "text-red-600"
+                              l.status === "SUCCESS" ? "text-green-600"
+                              : l.status.includes("FAILURE") ? "text-red-600"
                               : "text-gray-400"
                             }`}>
-                              {l.status === "success" ? "OK" : l.status === "error" ? "Échec" : "Info"}
+                              {l.status === "SUCCESS" ? "Réussi" : "Échec"}
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-sm font-medium text-gray-800">{l.user}</td>
+                        <td className="px-4 py-3 text-sm font-medium text-gray-800">{l.user_name}</td>
                         <td className="px-4 py-3"><RoleBadge role={l.role} /></td>
-                        <td className="px-4 py-3 text-sm text-gray-600">{l.action}</td>
-                        <td className="px-4 py-3 text-xs font-mono text-gray-400">{l.ip}</td>
-                        <td className="px-4 py-3 text-xs text-gray-400">{formatDate(l.date)}</td>
+                        <td className="px-4 py-3 text-sm text-gray-600">{l.status === "SUCCESS" ? "Connexion" : "Tentative"}</td>
+                        <td className="px-4 py-3 text-xs font-mono text-gray-400">{l.ip_address || "—"}</td>
+                        <td className="px-4 py-3 text-xs text-gray-400">{formatDate(l.timestamp)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -395,33 +406,33 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
-                    {logsActions.length === 0 ? (
-                      <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400 text-sm">Aucun log dans votre périmètre</td></tr>
-                    ) : logsActions.map(l => (
+                    {filteredActionLogs.length === 0 ? (
+                      <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400 text-sm">{loading ? "Chargement..." : "Aucun log dans votre périmètre"}</td></tr>
+                    ) : filteredActionLogs.map(l => (
                       <tr key={l.id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <div className="w-7 h-7 rounded-full bg-[#1B3A6B]/10 flex items-center justify-center flex-shrink-0">
                               <span className="text-[#1B3A6B] text-xs font-bold">
-                                {l.user?.split(" ").map(w => w[0]).join("").slice(0, 2)}
+                                {l.user_name?.split(" ").map(w => w[0]).join("").slice(0, 2)}
                               </span>
                             </div>
-                            <span className="text-sm font-medium text-gray-800">{l.user}</span>
+                            <span className="text-sm font-medium text-gray-800">{l.user_name}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3"><RoleBadge role={l.role} /></td>
+                        <td className="px-4 py-3"><RoleBadge role={l.role || "Admin"} /></td>
                         <td className="px-4 py-3">
                           <span className={`text-xs px-2 py-1 rounded-lg font-medium ${
-                            l.action.includes("Ajout") ? "bg-green-50 text-green-700"
-                            : l.action.includes("Suppression") ? "bg-red-50 text-red-700"
-                            : l.action.includes("Modification") ? "bg-yellow-50 text-yellow-700"
+                            l.action_type.includes("ADD") ? "bg-green-50 text-green-700"
+                            : l.action_type.includes("DELETE") ? "bg-red-50 text-red-700"
+                            : l.action_type.includes("UPDATE") ? "bg-yellow-50 text-yellow-700"
                             : "bg-blue-50 text-blue-700"
                           }`}>
-                            {l.action}
+                            {l.action_type}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-600">{l.cible}</td>
-                        <td className="px-4 py-3 text-xs text-gray-400">{formatDate(l.date)}</td>
+                        <td className="px-4 py-3 text-sm text-gray-600">{l.target_object}</td>
+                        <td className="px-4 py-3 text-xs text-gray-400">{formatDate(l.timestamp)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -155,37 +155,44 @@ def _grades_to_features(grades: list, student=None) -> dict:
 @router.get("/")
 def liste_etudiants(
     filiere: Optional[str] = Query(None),
-    limit: int = Query(100),
     db: Session = Depends(get_db),
-    current_user=Depends(require_not_etudiant)
+    current_user=Depends(get_current_user)
 ):
     """Liste des étudiants filtrée selon le rôle, avec dernière prédiction."""
-    filieres = get_filieres_autorisees(current_user)
-
-    query = db.query(Student)
-    if filieres is not None:
-        if not filieres:
+    # 1. Cas de l'étudiant : voit uniquement son propre profil
+    if current_user.role == RoleEnum.etudiant:
+        if not current_user.student_id:
             return []
-        query = query.filter(Student.filiere.in_(filieres))
+        query = db.query(Student).filter(Student.id == current_user.student_id)
+        students = query.all()
+    else:
+        # 2. Cas des autres rôles : filtrage par filières autorisées
+        filieres = get_filieres_autorisees(current_user)
 
-    # Filtre par filière MÉTHODE EXACTE
-    if filiere:
-        # Mapping strict Label UI -> Valeur BDD
-        UI_TO_DB = {
-            "ISIC": "isic",
-            "CCN":  "ccn_cybersec",
-            "2ITE": "ite_genie_info",
-            "GC":   "genie_civil",
-            "GI":   "genie_industriel",
-            "G2E":  "gee_genie_electrique",
-        }
-        db_val = UI_TO_DB.get(filiere.upper())
-        if db_val:
-            query = query.filter(Student.filiere == db_val)
-        else:
-            query = query.filter(Student.filiere == filiere)
+        query = db.query(Student)
+        if filieres is not None:
+            if not filieres:
+                return []
+            query = query.filter(Student.filiere.in_(filieres))
 
-    students = query.limit(limit).all()
+        # Filtre par filière MÉTHODE EXACTE (si passé en paramètre Query)
+        if filiere:
+            # Mapping strict Label UI -> Valeur BDD
+            UI_TO_DB = {
+                "ISIC": "isic",
+                "CCN":  "ccn_cybersec",
+                "2ITE": "ite_genie_info",
+                "GC":   "genie_civil",
+                "GI":   "genie_industriel",
+                "G2E":  "gee_genie_electrique",
+            }
+            db_val = UI_TO_DB.get(filiere.upper())
+            if db_val:
+                query = query.filter(Student.filiere == db_val)
+            else:
+                query = query.filter(Student.filiere == filiere)
+
+        students = query.all()
 
     result = []
     for s in students:

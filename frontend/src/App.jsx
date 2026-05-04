@@ -88,7 +88,7 @@ function AppRoutes() {
           <UsersManagementPage />
         </ProtectedRoute>
       } />
-      <Route path="/admin" element={
+      <Route path="/administration" element={
         <ProtectedRoute allowedRoles={STAFF_ROLES}>
           <AdminPage />
         </ProtectedRoute>

@@ -4,11 +4,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text, inspect
 from src.api.routes import (
     auth, students, grades, notifications,
-    interventions, import_csv, dashboard, predictions
+    interventions, import_csv, dashboard, predictions, users, administration
 )
 from src.routers import students as students_v2, recommendations
 from src.utils.database import engine, Base, SessionLocal
-from src.models import user as user_model, student, grade, prediction as pred_model, notification, intervention
+from src.models import user as user_model, student, grade, prediction as pred_model, notification, intervention, log as log_model
 
 
 def migrate_db():
@@ -28,9 +28,11 @@ def migrate_db():
         "users": {
             "filiere": "VARCHAR(20)" if is_mysql else "TEXT",
             "student_id": "INT",
+            "is_active": "VARCHAR(5)" if is_mysql else "TEXT DEFAULT 'YES'",
         },
         "predictions": {
             "note_predite": "FLOAT",
+            "modules_non_valides": "INT DEFAULT 0",
         },
     }
 
@@ -87,7 +89,7 @@ app = FastAPI(title="PFA Student Prediction API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -102,6 +104,8 @@ app.include_router(interventions.router)
 app.include_router(import_csv.router)
 app.include_router(dashboard.router)
 app.include_router(predictions.router)
+app.include_router(users.router)
+app.include_router(administration.router)
 
 # Nouveaux routers avec rôles
 app.include_router(students_v2.router)

@@ -340,15 +340,14 @@ def predict_module_validation(prereq_score: float, absences_1A: float,
     score = prereq_score
     abs_total = absences_1A + absences_2A
 
-    # Boost de mérite académique (Logique : un profil fort compense mieux les lacunes spécifiques)
-    # On corrèle le succès des modules 3A à la réussite globale passée
+    # Boost de mérite académique (Logique : un profil fort est plus résilient)
     boost_merite = 0.0
     if moy_ann_ref >= 15.0:
-        boost_merite = 2.0  # Excellence : Boost significatif
+        boost_merite = 0.5  # Excellence : Léger bonus
     elif moy_ann_ref >= 13.0:
-        boost_merite = 1.2  # Très bon profil : Sécurise la validation
+        boost_merite = 0.3  # Très bon profil
     elif moy_ann_ref >= 12.0:
-        boost_merite = 0.8  # Profil stable
+        boost_merite = 0.1  # Profil stable
     
     score += boost_merite
 
@@ -419,10 +418,13 @@ def predict_module_validation(prereq_score: float, absences_1A: float,
         if redoublant_1A or redoublant_2A:
             raison += " + statut redoublant"
 
+    # Capage pédagogique final : On ne dépasse pas la moyenne de référence + marge
+    score_final = min(score, moy_ann_ref + 1.5)
+    
     return {
         "valide":            valide,
-        "score_prereq":      round(score, 2), # Note brute
-        "score_final":       round(score, 2),
+        "score_prereq":      round(score, 2),
+        "score_final":       round(score_final, 2),
         "probabilite":       probabilite,
         "raison":            raison,
         "seuil_effectif":    seuil,

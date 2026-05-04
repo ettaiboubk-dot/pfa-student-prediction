@@ -11,8 +11,7 @@ const STATUS_CONFIG = {
   ROUGE: { label: "À risque",  color: "#dc2626", bg: "#fff1f2", border: "#fecaca", badgeBg: "#fee2e2", badgeColor: "#b91c1c" },
 };
 
-const MODELES = ["RandomForest", "SVM", "LogisticRegression"];
-const MODELE_LABELS = { RandomForest: "Random Forest", SVM: "SVM", LogisticRegression: "Régression Logistique" };
+const MODELE_LABEL = "Random Forest";
 
 const CustomTooltip = ({ active, payload }) => {
   if (active && payload?.length) {
@@ -61,22 +60,14 @@ const exportResults = (results, model) => {
 // ── Main ──────────────────────────────────────────────────────────────────────
 const BatchPredictionPage = () => {
   const [file, setFile] = useState(null);
-  const [selectedModel, setSelectedModel] = useState("RandomForest");
+  const selectedModel = "RandomForest";
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [lastCalcTime, setLastCalcTime] = useState("");
-  const [renderKey, setRenderKey] = useState(0);
   const [filterStatus, setFilterStatus] = useState("Tous");
   const fileRef = useRef(null);
-
-  // 🔧 Réinitialiser les résultats quand on change de modèle
-  useEffect(() => {
-    setResults([]);
-    setDone(false);
-    setFilterStatus("Tous");
-  }, [selectedModel]);
 
   const handleFile = (f) => {
     if (!f) return;
@@ -96,7 +87,7 @@ const BatchPredictionPage = () => {
     if (!file) { setError("Veuillez choisir un fichier CSV."); return; }
     setLoading(true);
     setError("");
-    setResults([]); // On vide tout
+    setResults([]);
     setDone(false);
 
     try {
@@ -104,22 +95,14 @@ const BatchPredictionPage = () => {
       formData.append("file", file);
       formData.append("modele", selectedModel);
 
-      console.log("[DEBUG] Envoi de la requête par lot. Modèle sélectionné :", selectedModel);
       const res = await api.post(`/predictions/batch?cb=${Date.now()}`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
-       const data = Array.isArray(res.data) ? res.data : res.data.predictions || [];
-      
-      // FORCE RE-RENDER : On vide puis on remplit avec une nouvelle clé
-      setResults([]); 
-      setTimeout(() => {
-        setResults(data);
-        setLastCalcTime(res.data.diagnostic?.heure_calcul || new Date().toLocaleTimeString());
-        setRenderKey(prev => prev + 1);
-        setDone(true);
-        setLoading(false);
-      }, 50);
+      const data = Array.isArray(res.data) ? res.data : res.data.predictions || [];
+      setResults(data);
+      setLastCalcTime(res.data.diagnostic?.heure_calcul || new Date().toLocaleTimeString());
+      setDone(true);
     } catch (err) {
       setError(err.response?.data?.detail || "Erreur lors de la prédiction. Vérifiez le format du fichier.");
     } finally {
@@ -153,7 +136,7 @@ const BatchPredictionPage = () => {
           <p className="text-sm text-gray-400 mt-0.5">Uploadez un fichier CSV pour prédire la réussite de plusieurs étudiants</p>
         </motion.div>
 
-        {/* Upload + Model selection */}
+        {/* Upload + Action */}
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
           className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
@@ -206,27 +189,14 @@ const BatchPredictionPage = () => {
             </div>
           </div>
 
-          {/* Model + Action */}
+          {/* Status info */}
           <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col gap-4">
             <div>
-              <h2 className="text-sm font-semibold text-gray-700 mb-3">Modèle ML</h2>
-              <div className="space-y-2">
-                {MODELES.map((m) => (
-                  <button key={m} onClick={() => setSelectedModel(m)}
-                    className="w-full flex items-center gap-3 p-3 rounded-xl border-2 transition-all text-left"
-                    style={{
-                      borderColor: selectedModel === m ? "#1e56a0" : "#e5e7eb",
-                      background: selectedModel === m ? "#eff6ff" : "#fff",
-                    }}>
-                    <div className="w-3 h-3 rounded-full border-2 flex items-center justify-center shrink-0"
-                      style={{ borderColor: selectedModel === m ? "#1e56a0" : "#d1d5db" }}>
-                      {selectedModel === m && <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />}
-                    </div>
-                    <span className="text-xs font-medium" style={{ color: selectedModel === m ? "#1e56a0" : "#6b7280" }}>
-                      {MODELE_LABELS[m]}
-                    </span>
-                  </button>
-                ))}
+              <h2 className="text-sm font-semibold text-gray-700 mb-3">Statut de l'Analyse</h2>
+              <div className="p-4 rounded-xl bg-blue-50 border border-blue-100">
+                <p className="text-xs text-blue-700 font-medium leading-relaxed">
+                  L'application utilise automatiquement le modèle <strong>{MODELE_LABEL}</strong> pour garantir la meilleure précision.
+                </p>
               </div>
             </div>
 
@@ -313,15 +283,14 @@ const BatchPredictionPage = () => {
               {/* Results table */}
               <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-gray-100">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col">
                     <h3 className="text-sm font-semibold text-gray-700">
-                      Résultats — {MODELE_LABELS[selectedModel]}
+                      Résultats — {MODELE_LABEL}
                     </h3>
                     {lastCalcTime && (
-                      <div className="text-right">
-                        <span className="text-[10px] uppercase font-bold text-gray-400 block leading-none mb-0.5">Dernier Calcul</span>
-                        <span className="text-xs font-mono font-bold text-blue-600">{lastCalcTime}</span>
-                      </div>
+                      <span className="text-[10px] text-gray-400">
+                        Dernier calcul: <span className="font-mono font-bold text-blue-600">{lastCalcTime}</span>
+                      </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
@@ -352,7 +321,7 @@ const BatchPredictionPage = () => {
                   <table className="w-full">
                     <thead>
                       <tr style={{ background: "#f8fafc" }}>
-                        {["Student ID", "S1", "S2", "PFA", "Modèle", "Probabilité", "Note Prédite", "Statut"].map((h) => (
+                        {["Student ID", "Probabilité", "Note Prédite", "Statut"].map((h) => (
                           <th key={h} className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider px-4 py-3">{h}</th>
                         ))}
                       </tr>
@@ -367,21 +336,13 @@ const BatchPredictionPage = () => {
                             transition={{ delay: i * 0.02 }}
                             className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
                             <td className="px-4 py-3 text-sm font-mono text-gray-700">{r.student_id}</td>
-                            <td className="px-4 py-3 text-sm text-gray-600">{(r.moyenne_s1 || 0).toFixed(1)}</td>
-                            <td className="px-4 py-3 text-sm text-gray-600">{(r.moyenne_s2 || 0).toFixed(1)}</td>
-                            <td className="px-4 py-3 text-sm text-gray-600">{(r.pfa || 0).toFixed(1)}</td>
-                            <td className="px-4 py-3">
-                              <span className="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-mono uppercase tracking-tighter border border-blue-100">
-                                {r.modele_utilise || "N/A"}
-                              </span>
-                            </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
                                 <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden" style={{ width: 60 }}>
                                   <div className="h-full rounded-full" style={{ width: `${Math.round((r.probabilite || 0) * 100)}%`, background: cfg?.color }} />
                                 </div>
                                 <span className="text-sm font-semibold" style={{ color: cfg?.color }}>
-                                  {((r.probabilite || 0) * 100).toFixed(1)}%
+                                  {Math.round((r.probabilite || 0) * 100)}%
                                 </span>
                               </div>
                             </td>

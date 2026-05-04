@@ -22,10 +22,12 @@ def get_students(db: Session = Depends(get_db)):
 
 @router.post("/")
 def create_student(data: StudentCreate, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    from src.utils.logger import log_action
     student = Student(**data.model_dump())
     db.add(student)
     db.commit()
     db.refresh(student)
+    log_action(db, current_user.id, "ADD_STUDENT", f"Étudiant {student.prenom} {student.nom} (ID: {student.id})")
     return student
 
 @router.get("/{student_id}")
@@ -69,6 +71,7 @@ def get_student(student_id: int, db: Session = Depends(get_db), current_user=Dep
 
 @router.put("/{student_id}")
 def update_student(student_id: int, data: StudentCreate, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    from src.utils.logger import log_action
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Étudiant non trouvé")
@@ -76,6 +79,7 @@ def update_student(student_id: int, data: StudentCreate, db: Session = Depends(g
         setattr(student, key, value)
     db.commit()
     db.refresh(student)
+    log_action(db, current_user.id, "UPDATE_STUDENT", f"Étudiant {student.prenom} {student.nom} (ID: {student.id})")
     return student
 
 @router.delete("/{student_id}")

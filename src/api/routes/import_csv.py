@@ -126,6 +126,9 @@ def import_students(
         except Exception as e:
             errors.append(str(e))
             continue
+    
+    from src.utils.logger import log_action
+    log_action(db, current_user.id, "IMPORT_STUDENTS", f"Import de {imported} étudiants en {filiere}")
 
     return {
         "message": f"{imported} étudiants importés avec succès",
@@ -141,6 +144,7 @@ def reset_data(
 ):
     """Delete all students, grades, and predictions (for MySQL users who can't delete the DB file)."""
     from src.models.prediction import Prediction as PredModel
+    from src.utils.logger import log_action
     pred_count = db.query(PredModel).count()
     grade_count = db.query(Grade).count()
     student_count = db.query(Student).count()
@@ -148,6 +152,7 @@ def reset_data(
     db.query(Grade).delete()
     db.query(Student).delete()
     db.commit()
+    log_action(db, current_user.id, "RESET_SYSTEM", f"Suppression de {student_count} étudiants")
     return {
         "message": f"Reset: {student_count} étudiants, {grade_count} notes, {pred_count} prédictions supprimés",
         "deleted_students": student_count,
