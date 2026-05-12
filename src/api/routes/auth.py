@@ -40,14 +40,35 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(data: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == data.email).first()
-    if not user or not pwd_context.verify(data.password, user.hashed_password):
+    from sqlalchemy import text
+    from src.utils.database import engine
+    
+    # Use raw SQL to avoid enum conversion issues
+    with engine.connect() as conn:
+        result = conn.execute(
+            text("SELECT id, email, hashed_password, role, is_active FROM users WHERE email = :email"),
+            {"email": data.email}
+        )
+        user_row = result.first()
+    
+    if not user_row:
         log_connection(db, data.email, "Unknown", "FAILURE")
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
     
-    if hasattr(user, "is_active") and user.is_active == "NO":
-        log_connection(db, data.email, user.role.value, "FAILURE_DEACTIVATED", user_id=user.id)
+    user_id, email, hashed_password, role, is_active = user_row
+    
+    if not pwd_context.verify(data.password, hashed_password):
+        log_connection(db, data.email, "Unknown", "FAILURE")
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    
+    if is_active == "NO":
+        log_connection(db, email, role, "FAILURE_DEACTIVATED", user_id=user_id)
         raise HTTPException(status_code=403, detail="Ce compte a été désactivé")
+    
+    # Get full user info for token
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Erreur d'authentification")
     
     log_connection(db, user.email, user.role.value, "SUCCESS", user_id=user.id)
     

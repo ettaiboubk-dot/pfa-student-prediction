@@ -36,7 +36,7 @@ def migrate_db():
         },
     }
 
-    with engine.connect() as conn:
+    with engine.begin() as conn:
         for table_name, columns in migrations.items():
             if table_name not in inspector.get_table_names():
                 continue
@@ -46,10 +46,28 @@ def migrate_db():
                     stmt = f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type}"
                     try:
                         conn.execute(text(stmt))
-                        conn.commit()
                         print(f"[MIGRATE] Added {table_name}.{col_name}")
                     except Exception as e:
                         print(f"[MIGRATE] Skip {table_name}.{col_name}: {e}")
+        
+        # Fix NULL values in enum columns
+        try:
+            conn.execute(text("UPDATE users SET is_active = 'YES' WHERE is_active IS NULL"))
+            print("[MIGRATE] Fixed NULL values in users.is_active")
+        except Exception as e:
+            print(f"[MIGRATE] Could not fix is_active column: {e}")
+        
+        try:
+            conn.execute(text("UPDATE users SET role = 'etudiant' WHERE role IS NULL"))
+            print("[MIGRATE] Fixed NULL values in users.role")
+        except Exception as e:
+            print(f"[MIGRATE] Could not fix role column: {e}")
+        
+        try:
+            conn.execute(text("UPDATE recommendations SET statut = 'non_lu' WHERE statut IS NULL"))
+            print("[MIGRATE] Fixed NULL values in recommendations.statut")
+        except Exception as e:
+            print(f"[MIGRATE] Could not fix recommendations.statut column: {e}")
 
 
 def init_db():
@@ -60,8 +78,13 @@ def init_db():
     try:
         from src.models.user import User, RoleEnum
         from passlib.context import CryptContext
-        existing = db.query(User).filter(User.email == "admin@pfa.com").first()
-        if not existing:
+        
+        # Use raw SQL to check for admin user to avoid enum conversion issues
+        with engine.connect() as conn:
+            result = conn.execute(text("SELECT COUNT(*) FROM users WHERE email = :email"), {"email": "admin@pfa.com"})
+            exists = result.scalar() > 0
+        
+        if not exists:
             pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
             admin = User(
                 nom="Admin", prenom="PFA",
