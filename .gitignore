@@ -28,3 +28,7 @@ pfa_dev.db
 .terraform/
 *.tfvars
 *.db
+
+*.plan
+.academy-account
+terraform/*.log
