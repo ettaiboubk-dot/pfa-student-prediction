@@ -1,15 +1,13 @@
-# Planning prévisionnel · décembre 2026
+# PredictEdu · livraison visée mercredi 16 décembre 2026
 
-Objectif de livraison le 22 décembre, avant le 25. Examen le 31.
+Examen le 31 décembre. La cible du 16 remplace le 22 décembre. Ce planning reste prévisionnel.
 
-| Dates | Travail prévu | Condition de sortie |
+| Échéance | Priorité | Vérification attendue |
 |---|---|---|
-| 15–16 | Audit, sécurité, Docker local | Connexion, API, MySQL et prédiction vérifiées |
-| 17 | Terraform et AWS | Plan vérifié, accord de coût et accord avant apply |
-| 18 | K3s et MySQL | Déploiement, sauvegarde et restauration vérifiés |
-| 19 | Jenkins, SonarQube et Trivy | Webhook, blocage et rollback démontrés |
-| 20 | Grafana et charge MySQL | Alerte et mesures avant/après documentées |
-| 21 | Rapport, guide, présentation et questions | Guide de quatre pages et notes relus |
-| 22 | Répétition, plan hors ligne et ZIP | Démo chronométrée et archive contrôlée |
+| 15 décembre | P0 | Conserver les preuves Terraform et K3s avant expiration. Monter EBS et vérifier MySQL. |
+| 15 décembre | P0 | Préparer la démo reproductible et vérifier les deux réplicas et les sondes. |
+| 16 décembre matin | P0 | Valider Jenkins, SonarQube, Trivy, ECR et le retour arrière. |
+| 16 décembre après-midi | P0 | Mesurer la charge MySQL, restaurer une sauvegarde et déclencher une alerte. |
+| 16 décembre soir | P0 | Répéter la démo, finaliser les documents et contrôler le ZIP sans secrets. |
 
-Le calendrier dépend de la validation de chaque étape, des accès et du budget. Aucune intervention automatique n’est programmée.
+Le Sandbox est temporaire. Ne pas compter sur la présence des serveurs demain. Le lancement de toute nouvelle infrastructure nécessite un nouvel accord. Préserver toutes les preuves localement.
