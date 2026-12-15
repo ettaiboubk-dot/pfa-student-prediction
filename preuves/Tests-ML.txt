@@ -1,0 +1,4 @@
+Python 3.12, scikit-learn 1.7.2, copie isolée, six classeurs exclus de la livraison
+python -m pytest tests/test_ml.py -q
+.......                                                                  [100%]
+7 passed in 27.03s

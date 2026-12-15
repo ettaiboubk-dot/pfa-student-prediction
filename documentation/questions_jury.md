@@ -36,7 +36,7 @@
 
 ## Livraison et exploitation
 
-26. **Comment empêcher une mauvaise version de passer ?** Les tests, le Quality Gate SonarQube et Trivy doivent bloquer la publication si leurs critères échouent. Deux tests ML restent à clarifier.
+26. **Comment empêcher une mauvaise version de passer ?** Les tests, le Quality Gate SonarQube et Trivy doivent bloquer la publication si leurs critères échouent. Les sept tests ML passent localement après correction. Leur exécution par Jenkins reste à vérifier.
 27. **Que fait le rollback ?** Le script mémorise les images précédentes et prévoit de les rétablir après échec. Il ne restaure pas automatiquement la base. Un premier déploiement ne dispose pas de version précédente.
 28. **Que surveiller dans Grafana ?** Le taux d’erreurs et la durée des requêtes API, les pods prêts et les ressources des nœuds, puis la disponibilité et les connexions MySQL.
 29. **Comment valider une alerte ?** Provoquer une indisponibilité contrôlée en test, observer le passage en alerte puis le retour à la normale. Conserver les deux horodatages.

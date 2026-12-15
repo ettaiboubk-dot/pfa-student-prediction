@@ -38,7 +38,7 @@ Une tâche est terminée lorsque le code est versionné sur la branche dédiée,
 ## Écarts et risques
 
 - Le Sandbox efface les ressources à expiration. Conserver les preuves localement et refaire un plan avant toute nouvelle session.
-- Deux tests ML sur sept échouent sur la couleur et le sens du champ label. Conserver les assertions et clarifier les règles métier avant livraison.
+- Les deux échecs initiaux sont corrigés. Les sept tests passent sans changer les assertions. Le profil à 11,80 devient rouge. Confirmer le seuil avec les enseignants et revoir le critère des trois catégories pour la nouvelle version.
 - Deux réplicas applicatifs sur le même nœud ne protègent pas d’une panne de ce nœud. MySQL reste mono-instance.
 - Les 8 secondes observées mesurent la mise à jour du StatefulSet. La durée exacte d’indisponibilité n’a pas été mesurée.
 - Le délai resserré limite les répétitions. Prioriser la preuve de bout en bout et déclarer chaque contrôle non exécuté.

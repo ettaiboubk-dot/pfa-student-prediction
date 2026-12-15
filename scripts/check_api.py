@@ -46,6 +46,14 @@ def main():
                 prediction = check("/predictions/ml/predict", headers=auth, json=data)
                 if not prediction.get("prediction_id") or not 0 <= prediction["probabilite"] <= 1:
                     raise RuntimeError("Invalid prediction")
+                csv = Path(__file__).resolve().parents[1] / "preuves" / "Demo-PredictEdu.csv"
+                batch = client.post("/predictions/batch", headers=auth,
+                                    files={"file": (csv.name, csv.read_bytes(), "text/csv")})
+                batch.raise_for_status()
+                rows = batch.json()["predictions"]
+                if len(rows) != 6 or any(row.get("label") not in {"Réussi", "Échec"} for row in rows):
+                    raise RuntimeError("Invalid prediction batch")
+                print("Batch", batch.status_code, [row["statut_couleur"] for row in rows])
                 metrics = client.get("/metrics")
                 if metrics.status_code != 200 or "pfa_http_requests_total" not in metrics.text or credentials["email"] in metrics.text:
                     raise RuntimeError("Unexpected metrics")

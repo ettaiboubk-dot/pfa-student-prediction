@@ -10,7 +10,7 @@ Le fichier preuves/Demo-PredictEdu.csv permet de reproduire la prédiction par l
 
 ## Tests
 
-Créer un environnement isolé. Installer requirements-api.txt, pytest et httpx. Exécuter `python -m scripts.check_api` pour la base SQLite temporaire. Pour les tests ML complets, utiliser une copie jetable contenant six fichiers autorisés sous data/raw et un dossier models vide. Le test réentraîne les modèles. Ne pas écraser les modèles utilisés en démonstration. Commande : `python -m pytest tests/test_ml.py`. Deux échecs connus sur sept dans le projet initial. L’archive ne contient pas les classeurs nominatifs.
+Créer un environnement isolé. Installer requirements-api.txt, pytest et httpx. Exécuter `python -m scripts.check_api` pour la base SQLite temporaire. Pour les tests ML complets, utiliser une copie jetable contenant six fichiers autorisés sous data/raw et un dossier models vide. Le test réentraîne les modèles. Ne pas écraser les modèles utilisés en démonstration. Commande : `python -m pytest tests/test_ml.py`. Les deux échecs initiaux sont corrigés. Les sept tests passent avec scikit-learn 1.7.2. Le CSV de référence produit désormais deux verts et quatre rouges en test API. L’archive ne contient pas les classeurs nominatifs.
 
 ## AWS Academy
 

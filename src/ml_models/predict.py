@@ -59,24 +59,13 @@ def _load(model_name: str):
 
 
 def classifier_couleur(probabilite: float, note_predite: float = None, modules_nv: int = 0) -> str:
-    """
-    Règle de PRÉCISION avec SEUIL ROUGE à 11/20 :
-      - ROUGE : Note < 11.0 OU plus de 3 modules < 10
-      - VERT  : Note >= 12.0 ET maximum 1 seul module < 10
-      - JAUNE : Zone moyenne (11.0 <= Note < 12.0) OU (Note >= 12 mais plus de 1 module échoué)
-    """
-    note = float(note_predite) if note_predite is not None else float(probabilite) * 20.0
-    nb_echecs = int(modules_nv)
-    
-    # 1. Détection du Vert (Priorité à l'excellence)
-    if note >= 12.0:
-        return "VERT"
-        
-    # 2. Détection du Rouge (Seuil à 11.0)
-    if note < 11.0 or nb_echecs > 3:
+    """Seuils du contrat ML, avec plafonnement selon les modules non validés."""
+    proba = float(probabilite)
+    note = float(note_predite) if note_predite is not None else proba * 20.0
+    if note < 12.0 or proba < 0.40 or int(modules_nv) > 3:
         return "ROUGE"
-    
-    # 3. Zone moyenne (Entre 11 et 12)
+    if proba >= 0.70 and int(modules_nv) <= 1:
+        return "VERT"
     return "JAUNE"
 
 
@@ -283,7 +272,7 @@ def predict(features_dict: dict, modele: str = "RandomForest") -> dict:
     # On s'assure que la probabilité ne dépasse pas 100% et ne descend pas trop bas si la note est bonne
     proba = max(0.01, min(1.0, float(proba)))
 
-    # 7. Classification finale (Strictement basée sur la note et les modules)
+    # 7. Classification finale (probabilité, note et modules)
     modules_nv = int(features_dict.get("Modules_Non_Valides", 0) or 0)
     couleur = classifier_couleur(proba, note_predite, modules_nv=modules_nv)
 
@@ -308,7 +297,7 @@ def predict(features_dict: dict, modele: str = "RandomForest") -> dict:
     diagnostic = diagnostiquer_causes_echec(features_dict, features_dict.get("filiere_key", "ite"))
 
     return {
-        "label":               str(couleur),
+        "label":               "Réussi" if label_num == int(clf.classes_[-1]) else "Échec",
         "probabilite":         float(round(float(proba), 4)),
         "note_predite":        float(round(float(note_predite), 2)),
         "statut_couleur":      str(couleur),
