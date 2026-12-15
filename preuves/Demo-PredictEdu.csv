@@ -1,0 +1,7 @@
+Nom,Prenom,Absences_S1,Mathematiques_1,Algorithmique_Prog,Architecture_Ord,Electronique_Num,Reseaux_Info_1,Anglais_Tech_1,Francais_Pro_1,Absences_S2,Mathematiques_2,Structures_Donnees,Systemes_Exploitation,Bases_Donnees,Reseaux_Info_2,Anglais_Tech_2,Francais_Pro_2,PFA_2,Modules_Non_Valides,Redoublant
+Demo,Profil1,0,15,16,17,15,16,17,15,0,15,16,17,15,16,17,15,16,0,0
+Demo,Profil2,2,13,14,15,13,14,15,13,3,13,14,15,13,14,15,13,14,0,0
+Demo,Profil3,4,11,12,13,11,12,13,11,6,11,12,13,11,12,13,11,12,0,0
+Demo,Profil4,6,10,11,12,10,11,12,10,9,10,11,12,10,11,12,10,11,0,0
+Demo,Profil5,8,8,9,10,8,9,10,8,12,8,9,10,8,9,10,8,9,10,0
+Demo,Profil6,10,6,7,8,6,7,8,6,15,6,7,8,6,7,8,6,7,14,1
