@@ -6,7 +6,7 @@ La configuration prépare trois EC2 t3.small en us-east-1, deux dépôts ECR et 
 
 Un seul sous-réseau dispose d’une route Internet. Les nœuds y utilisent une IPv4 publique pour les sorties HTTPS sans NAT Gateway. Le groupe de sécurité accepte seulement les échanges K3s internes. Le second sous-réseau reste isolé et disponible pour une évolution. L’accès à la démonstration est prévu par tunnel SSM. Aucun site public ni port SSH ouvert. Une panne de la zone interrompt toute la démo.
 
-Les noms server, app et db indiquent les rôles prévus. Installation de K3s, montage EBS, déploiement et test de charge restent à réaliser. Jenkins et SonarQube restent locaux.
+Les noms server, app et db indiquent les rôles prévus. K3s, le montage EBS et le test MySQL ont été observés dans le laboratoire du 15 décembre. La livraison applicative et Jenkins restent à tester.
 
 ## Vérifier depuis la racine du dépôt
 
@@ -26,3 +26,4 @@ Après sauvegarde vérifiée et accord explicite de suppression, vider les dép�
     terraform -chdir=terraform destroy
 
 Aucune destruction exécutée.
+
