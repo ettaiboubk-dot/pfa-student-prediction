@@ -25,7 +25,7 @@ if [[ ! -x terraform ]]; then
 fi
 export PATH="$TF_DATA_DIR:$PATH"
 cd - >/dev/null
-terraform init -input=false -lockfile=readonly -no-color >init.log
+terraform init -input=false -no-color >init.log
 terraform validate -no-color
 terraform plan -input=false -no-color -out=academy.plan >plan.log
 grep '^Plan:' plan.log
