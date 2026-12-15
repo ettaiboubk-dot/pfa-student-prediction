@@ -1,0 +1,9 @@
+groups:
+- name: predictedu
+  rules:
+  - alert: PredictEduApiIndisponible
+    expr: (sum(up{job="pfa-api"}) or vector(0)) == 0
+    for: 1m
+    labels: {severity: critical}
+    annotations:
+      summary: Aucune cible API PredictEdu ne répond depuis une minute.

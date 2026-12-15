@@ -1,0 +1,132 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pfa
+  namespace: monitoring
+  labels:
+    release: obs
+spec:
+  groups:
+  - name: predictedu
+    rules:
+    - alert: PredictEduApiIndisponible
+      expr: (sum(up{job="pfa-api"}) or vector(0)) == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: Aucune cible API PredictEdu ne répond depuis une minute.
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pfa-api
+  namespace: monitoring
+  labels:
+    release: obs
+spec:
+  namespaceSelector:
+    matchNames:
+    - pfa
+  selector:
+    matchLabels:
+      app: api
+  endpoints:
+  - port: http
+    path: /metrics
+    relabelings:
+    - targetLabel: job
+      replacement: pfa-api
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pfa-mysql-exporter
+  namespace: monitoring
+  labels:
+    release: obs
+spec:
+  namespaceSelector:
+    matchNames:
+    - pfa
+  selector:
+    matchLabels:
+      app: mysql-exporter
+  endpoints:
+  - port: metrics
+    path: /metrics
+    relabelings:
+    - targetLabel: job
+      replacement: pfa-mysql-exporter
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pfa-application
+  namespace: monitoring
+  labels:
+    grafana_dashboard: '1'
+data:
+  pfa-application.json: '{"uid": "pfa-application", "title": "PredictEdu | Application",
+    "schemaVersion": 39, "panels": [{"id": 1, "title": "Requêtes par seconde", "type":
+    "timeseries", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8}, "datasource": {"type":
+    "prometheus", "uid": "prometheus"}, "targets": [{"expr": "sum(rate(pfa_http_requests_total[2m]))",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []}},
+    {"id": 2, "title": "Latence p95", "type": "timeseries", "gridPos": {"x": 12, "y":
+    0, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "prometheus"},
+    "targets": [{"expr": "histogram_quantile(0.95,sum by (le) (rate(pfa_http_duration_seconds_bucket[2m])))",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}},
+    {"id": 3, "title": "Erreurs serveur par seconde", "type": "timeseries", "gridPos":
+    {"x": 0, "y": 8, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid":
+    "prometheus"}, "targets": [{"expr": "sum(rate(pfa_http_requests_total{status=~\"5..\"}[2m]))
+    or vector(0)", "refId": "A"}], "fieldConfig": {"defaults": {"unit": "reqps"},
+    "overrides": []}}], "refresh": "30s", "time": {"from": "now-30m", "to": "now"}}'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pfa-cluster
+  namespace: monitoring
+  labels:
+    grafana_dashboard: '1'
+data:
+  pfa-cluster.json: '{"uid": "pfa-cluster", "title": "PredictEdu | Cluster", "schemaVersion":
+    39, "panels": [{"id": 1, "title": "Nœuds prêts", "type": "timeseries", "gridPos":
+    {"x": 0, "y": 0, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid":
+    "prometheus"}, "targets": [{"expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}},
+    {"id": 2, "title": "Réplicas disponibles par service", "type": "timeseries", "gridPos":
+    {"x": 12, "y": 0, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid":
+    "prometheus"}, "targets": [{"expr": "kube_deployment_status_replicas_available{namespace=\"pfa\"}",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}},
+    {"id": 3, "title": "Mémoire des pods", "type": "timeseries", "gridPos": {"x":
+    0, "y": 8, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "prometheus"},
+    "targets": [{"expr": "sum by(pod) (container_memory_working_set_bytes{namespace=\"pfa\",container!=\"\"})",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}}],
+    "refresh": "30s", "time": {"from": "now-30m", "to": "now"}}'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pfa-mysql
+  namespace: monitoring
+  labels:
+    grafana_dashboard: '1'
+data:
+  pfa-mysql.json: '{"uid": "pfa-mysql", "title": "PredictEdu | MySQL", "schemaVersion":
+    39, "panels": [{"id": 1, "title": "Disponibilité", "type": "timeseries", "gridPos":
+    {"x": 0, "y": 0, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid":
+    "prometheus"}, "targets": [{"expr": "mysql_up", "refId": "A"}], "fieldConfig":
+    {"defaults": {"unit": "short"}, "overrides": []}}, {"id": 2, "title": "Connexions",
+    "type": "timeseries", "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8}, "datasource":
+    {"type": "prometheus", "uid": "prometheus"}, "targets": [{"expr": "mysql_global_status_threads_connected",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}},
+    {"id": 3, "title": "Requêtes par seconde", "type": "timeseries", "gridPos": {"x":
+    0, "y": 8, "w": 12, "h": 8}, "datasource": {"type": "prometheus", "uid": "prometheus"},
+    "targets": [{"expr": "rate(mysql_global_status_questions[2m])", "refId": "A"}],
+    "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []}}, {"id": 4, "title":
+    "CPU consommé en cœurs", "type": "timeseries", "gridPos": {"x": 12, "y": 8, "w":
+    12, "h": 8}, "datasource": {"type": "prometheus", "uid": "prometheus"}, "targets":
+    [{"expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"pfa\",container=\"mysql\"}[2m]))",
+    "refId": "A"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}}],
+    "refresh": "30s", "time": {"from": "now-30m", "to": "now"}}'

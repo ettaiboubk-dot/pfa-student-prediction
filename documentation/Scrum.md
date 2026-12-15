@@ -28,7 +28,7 @@ Le binôme assure le développement et vérifie les critères ensemble. Une pers
 | 1 | P0 | Comme exploitante, je veux ajuster les ressources du SGBD. | Comparer la même charge et contrôler le PVC après redémarrage. | Vérifié, un essai par configuration |
 | 2 · J5 à J7 | P0 | Comme utilisatrice, je veux accéder à une version validée. | Deux réplicas prêts par service, connexion et prédiction via le proxy. | Déploiement applicatif AWS non testé |
 | 2 | P0 | Comme développeuse, je veux bloquer une livraison défectueuse. | Un test en échec ou un Quality Gate rouge interdit la publication. Un test HTTP en échec déclenche un retour arrière vérifié. | Non testé |
-| 2 | P1 | Comme exploitante, je veux détecter une indisponibilité. | Alerte observée puis résolue dans Grafana ou Alertmanager. | Métriques API locales vérifiées, alerte non testée |
+| 2 | P1 | Comme exploitante, je veux détecter une indisponibilité. | Alerte observée puis résolue dans Grafana ou Alertmanager. | Métriques API locales vérifiées, alerte déclenchée et résolue dans Prometheus local sur une cible simulée. Grafana et Alertmanager non testés |
 | 2 | P0 | Comme candidate, je veux pouvoir présenter hors ligne. | Démo répétée et preuves locales accessibles sans réseau. | Captures enregistrées, répétition non testée |
 
 ## Definition of Done
@@ -42,3 +42,4 @@ Une tâche est terminée lorsque le code est versionné sur la branche dédiée,
 - Deux réplicas applicatifs sur le même nœud ne protègent pas d’une panne de ce nœud. MySQL reste mono-instance.
 - Les 8 secondes observées mesurent la mise à jour du StatefulSet. La durée exacte d’indisponibilité n’a pas été mesurée.
 - Le délai resserré limite les répétitions. Prioriser la preuve de bout en bout et déclarer chaque contrôle non exécuté.
+

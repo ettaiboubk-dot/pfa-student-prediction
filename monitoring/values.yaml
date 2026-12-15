@@ -1,0 +1,24 @@
+grafana:
+  admin:
+    existingSecret: grafana-login
+    userKey: admin-user
+    passwordKey: admin-password
+  defaultDashboardsEnabled: false
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: monitoring
+prometheus:
+  prometheusSpec:
+    retention: 4h
+    scrapeInterval: 30s
+    evaluationInterval: 15s
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 500m, memory: 600Mi}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+defaultRules:
+  create: false

@@ -1,0 +1,5 @@
+Local Prometheus 3.5.0 / isolated test endpoint / 2s interval
+2026-12-15T20:47:06+00:00 PredictEduApiIndisponible up=1 inactive
+2026-12-15T20:47:10+00:00 PredictEduApiIndisponible up=0 pending
+2026-12-15T20:48:10+00:00 PredictEduApiIndisponible up=0 firing
+2026-12-15T20:48:12+00:00 PredictEduApiIndisponible up=1 inactive
