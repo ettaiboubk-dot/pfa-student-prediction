@@ -1,0 +1,9 @@
+*
+!src/
+!src/**/*.py
+!models/
+!models/*.pkl
+models/df_processed.pkl
+!requirements-api.txt
+src/**/__pycache__/
+src/.env*
