@@ -1,4 +1,4 @@
-import getpass, json, os, secrets, subprocess, time, urllib.request
+import sys, getpass, json, os, secrets, subprocess, time, urllib.request
 from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parents[1])
@@ -25,11 +25,26 @@ if __name__ == "__main__":
         raise SystemExit("Longueur incorrecte")
     os.environ.update(ADMIN_EMAIL="admin@example.org", ADMIN_PASSWORD=pwd)
     compose("config", "--quiet")
-    compose("up", "--build", "-d", "--wait", "--wait-timeout", "240")
+    options = ["-d", "--wait", "--wait-timeout", "240"]
+    offline = "--offline" in sys.argv
+    if offline:
+        print("Mode hors ligne : images locales potentiellement anciennes.")
+        try:
+            compose("up", "--no-build", "--pull", "never", *options)
+        except subprocess.CalledProcessError:
+            raise SystemExit("Demarrage hors ligne impossible. Voir le message Docker ci-dessus.")
+    else:
+        compose("up", "--build", *options)
     for attempt in range(15):
         try:
             verify("/")
             info = json.loads(verify("/api/health/ready"))
+            if offline and info == {"status": "ok"}:
+                spec = json.loads(verify("/api/openapi.json"))
+                if spec.get("info", {}).get("title") != "PFA Student Prediction API":
+                    raise SystemExit("API inattendue")
+                print("Ancienne version API detectee. Reconstruction necessaire apres reconnexion.")
+                break
             if info.get("service") != "pfa-student" or info.get("status") != "ok":
                 raise SystemExit("Service inattendu sur le port 18080")
             break
