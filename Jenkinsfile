@@ -41,11 +41,12 @@ pipeline {
       }
       post { always { junit allowEmptyResults: true, testResults: 'results.xml' } }
     }
-    stage('SonarQube') {
-      steps { withSonarQubeEnv('sonar-pfa') { sh 'sonar-scanner' } }
-    }
-    stage('Quality Gate') {
-      steps { timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: true } }
+    stage('SonarQube et Quality Gate') {
+      steps {
+        withSonarQubeEnv('sonar-pfa') {
+          sh 'sonar-scanner -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300'
+        }
+      }
     }
     stage('Docker') {
       steps {
