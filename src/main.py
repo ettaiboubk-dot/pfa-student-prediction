@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -74,31 +75,18 @@ def init_db():
     """Create all tables, migrate existing ones, and seed admin user."""
     Base.metadata.create_all(bind=engine)
     migrate_db()
-    db = SessionLocal()
-    try:
-        from src.models.user import User, RoleEnum
-        from passlib.context import CryptContext
-        
-        # Use raw SQL to check for admin user to avoid enum conversion issues
-        with engine.connect() as conn:
-            result = conn.execute(text("SELECT COUNT(*) FROM users WHERE email = :email"), {"email": "admin@pfa.com"})
-            exists = result.scalar() > 0
-        
-        if not exists:
-            pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
-            admin = User(
-                nom="Admin", prenom="PFA",
-                email="admin@pfa.com",
-                hashed_password=pwd.hash("admin123"),
-                role=RoleEnum.super_admin
-            )
-            db.add(admin)
+    email = os.getenv("ADMIN_EMAIL")
+    password = os.getenv("ADMIN_PASSWORD")
+    if not (email and password):
+        return
+    from src.models.user import User, RoleEnum
+    from passlib.context import CryptContext
+    with SessionLocal() as db:
+        if not db.query(User).filter(User.email == email).first():
+            pwd = CryptContext(schemes=["bcrypt"])
+            db.add(User(nom="Admin", prenom="Initial", email=email,
+                        hashed_password=pwd.hash(password), role=RoleEnum.super_admin))
             db.commit()
-            print("[STARTUP] Admin user created: admin@pfa.com / admin123")
-        else:
-            print("[STARTUP] Admin user already exists.")
-    finally:
-        db.close()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -137,3 +125,12 @@ app.include_router(recommendations.router)
 @app.get("/")
 def root():
     return {"message": "API opérationnelle"}
+@app.get("/health/live")
+def live():
+    return {"status": "ok"}
+
+@app.get("/health/ready")
+def ready():
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"status": "ok"}

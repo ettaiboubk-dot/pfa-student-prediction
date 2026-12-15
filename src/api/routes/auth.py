@@ -1,3 +1,4 @@
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
@@ -20,7 +21,7 @@ class RegisterRequest(BaseModel):
     prenom: str
     email: str
     password: str
-    role: str = "etudiant"
+    role: Literal["etudiant"] = "etudiant"
 
 @router.post("/register")
 def register(data: RegisterRequest, db: Session = Depends(get_db)):

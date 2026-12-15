@@ -1,7 +1,10 @@
+import os
 from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 
-SECRET_KEY = "votre_secret_key_changez_moi"
+SECRET_KEY = os.environ["SECRET_KEY"]
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("SECRET_KEY trop courte")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 

@@ -21,3 +21,10 @@ notebooks/.ipynb_checkpoints/
 *.db*.pyc
 __pycache__/
 pfa_dev.db
+
+.env.*
+!.env.example
+*.tfstate*
+.terraform/
+*.tfvars
+*.db
