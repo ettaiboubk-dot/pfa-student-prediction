@@ -54,7 +54,7 @@ export default function StudentsPage() {
 
   const handleAdd = async () => {
     try {
-      await api.post("/students/", { ...form, password: "student123", role: "etudiant" });
+      await api.post("/students/", form);
       showToast("Étudiant ajouté avec succès");
       fetchStudents();
       setModal(null);
