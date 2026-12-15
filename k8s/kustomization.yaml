@@ -1,0 +1,4 @@
+resources:
+  - application.yaml
+  - init.yaml
+  - mysql.yaml

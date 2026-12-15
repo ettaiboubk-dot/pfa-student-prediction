@@ -91,13 +91,18 @@ def init_db():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
+    if os.getenv("INIT_DB", "1") == "1":
+        init_db()
     from src.services.prediction_service import ml_service
     ml_service.load()
     print("[STARTUP] ML models loaded")
     yield
 
 app = FastAPI(title="PFA Student Prediction API", lifespan=lifespan)
+
+from src.metrics import register_metrics
+
+register_metrics(app)
 
 app.add_middleware(
     CORSMiddleware,

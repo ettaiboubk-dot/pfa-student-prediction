@@ -46,6 +46,10 @@ def main():
                 prediction = check("/predictions/ml/predict", headers=auth, json=data)
                 if not prediction.get("prediction_id") or not 0 <= prediction["probabilite"] <= 1:
                     raise RuntimeError("Invalid prediction")
+                metrics = client.get("/metrics")
+                if metrics.status_code != 200 or "pfa_http_requests_total" not in metrics.text or credentials["email"] in metrics.text:
+                    raise RuntimeError("Unexpected metrics")
+                print("metrics OK")
         finally:
             engine.dispose()
 
