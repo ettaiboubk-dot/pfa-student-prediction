@@ -6,10 +6,11 @@ def compose(*args):
     subprocess.run(["docker", "compose", *args], check=True)
 
 def verify(path, body=None):
-    url = "http://127.0.0.1:8080" + path
+    url = "http://127.0.0.1:18080" + path
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=8) as response:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=8) as response:
         return response.read()
 
 if __name__ == "__main__":
@@ -28,7 +29,9 @@ if __name__ == "__main__":
     for attempt in range(15):
         try:
             verify("/")
-            verify("/api/health/ready")
+            info = json.loads(verify("/api/health/ready"))
+            if info.get("service") != "pfa-student" or info.get("status") != "ok":
+                raise SystemExit("Service inattendu sur le port 18080")
             break
         except OSError:
             if attempt == 14:
@@ -37,4 +40,4 @@ if __name__ == "__main__":
     result = json.loads(verify("/api/auth/login", {"email": os.environ["ADMIN_EMAIL"], "password": pwd}))
     if not result.get("access_token"):
         raise SystemExit("Echec de connexion")
-    print("OK : interface, API, MySQL et connexion. http://localhost:8080")
+    print("OK : interface, API, MySQL et connexion. http://localhost:18080")

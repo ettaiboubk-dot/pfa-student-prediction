@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, HTTPException
+from src.auth.dependencies import get_current_user
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text, inspect
 from src.api.routes import (
@@ -108,13 +109,13 @@ app.add_middleware(
 
 # Anciens routers
 app.include_router(auth.router)
-app.include_router(students.router)
+app.include_router(students.router, dependencies=[Depends(get_current_user)])
 app.include_router(grades.router)
 app.include_router(notifications.router)
 app.include_router(interventions.router)
 app.include_router(import_csv.router)
-app.include_router(dashboard.router)
-app.include_router(predictions.router)
+app.include_router(dashboard.router, dependencies=[Depends(get_current_user)])
+app.include_router(predictions.router, dependencies=[Depends(get_current_user)])
 app.include_router(users.router)
 app.include_router(administration.router)
 
@@ -131,6 +132,9 @@ def live():
 
 @app.get("/health/ready")
 def ready():
+    from src.services.prediction_service import ml_service
+    if len(ml_service.available_models) != 3 or ml_service.scaler is None or ml_service.feature_names is None:
+        raise HTTPException(status_code=503, detail="Modèles ML indisponibles")
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
-    return {"status": "ok"}
+    return {"status": "ok", "service": "pfa-student"}
