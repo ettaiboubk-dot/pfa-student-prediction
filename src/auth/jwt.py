@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timedelta, timezone
-from jose import JWTError, jwt
+import jwt
 
 SECRET_KEY = os.environ["SECRET_KEY"]
 if len(SECRET_KEY) < 32:
@@ -16,7 +16,8 @@ def create_access_token(data: dict):
 
 def verify_token(token: str):
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM],
+                             options={"require": ["exp", "sub"]})
         return payload
-    except JWTError:
+    except jwt.InvalidTokenError:
         return None

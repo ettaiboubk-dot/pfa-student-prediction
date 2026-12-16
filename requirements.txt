@@ -4,7 +4,7 @@ uvicorn[standard]
 sqlalchemy
 psycopg2-binary
 alembic
-python-jose[cryptography]
+PyJWT==2.15.1
 passlib[bcrypt]
 bcrypt==4.0.1
 PyMySQL[rsa]
