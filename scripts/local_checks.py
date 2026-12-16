@@ -46,10 +46,13 @@ def main():
         raise SystemExit("Initialiser le projet avec scripts/local.py avant cette verification.")
     scanner = shutil.which("trivy") or str(ROOT.parent / "tools/trivy/trivy.exe")
     run(scanner, "--version")
+    print("La saisie reste invisible. Validez chaque mot de passe avec Entree.")
     app = getpass.getpass("Mot de passe PredictEdu existant : ")
+    while not app:
+        app = getpass.getpass("PredictEdu vide. Retapez votre mot de passe existant : ")
     password = getpass.getpass("Mot de passe Grafana local (12 caracteres minimum, conserver) : ")
-    if not app or len(password) < 12:
-        raise SystemExit("Saisie incomplete")
+    while len(password) < 12:
+        password = getpass.getpass("Grafana trop court. Retapez au moins 12 caracteres : ")
     db = secrets.token_hex(32)
     os.environ.update(ADMIN_EMAIL="admin@example.org", ADMIN_PASSWORD=app,
                       GRAFANA_PASSWORD=password, EXPORTER_PASSWORD=db)
