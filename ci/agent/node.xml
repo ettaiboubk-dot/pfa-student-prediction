@@ -1,0 +1,11 @@
+<slave>
+  <name>predictedu-linux</name>
+  <description>PredictEdu CI locale sans publication AWS</description>
+  <remoteFS>/home/jenkins/agent</remoteFS>
+  <numExecutors>1</numExecutors>
+  <mode>EXCLUSIVE</mode>
+  <retentionStrategy class="hudson.slaves.RetentionStrategy$Always"/>
+  <launcher class="hudson.slaves.JNLPLauncher"><workDirSettings><disabled>false</disabled><internalDir>remoting</internalDir><failIfWorkDirIsMissing>false</failIfWorkDirIsMissing></workDirSettings></launcher>
+  <label>predictedu-linux</label>
+  <nodeProperties/>
+</slave>
