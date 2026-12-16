@@ -1,0 +1,17 @@
+FROM python:3.12-alpine AS build
+RUN apk add --no-cache build-base ninja linux-headers
+ENV PIP_RETRIES=5 PIP_DEFAULT_TIMEOUT=120
+RUN pip install --no-cache-dir --only-binary=:all: numpy==2.2.6 scipy==1.15.3 cython==3.1.4 meson-python meson packaging wheel
+RUN pip wheel --no-cache-dir --no-build-isolation --no-deps --wheel-dir=/wheels -Ccompile-args=-j2 scikit-learn==1.7.2
+COPY requirements-api.txt /tmp/
+RUN pip install --no-cache-dir --only-binary=:all: --ignore-installed --find-links=/wheels --prefix=/install -r /tmp/requirements-api.txt numpy==2.2.6 scipy==1.15.3 pandas==2.3.3
+FROM python:3.12-alpine AS runtime
+RUN apk upgrade --no-cache && apk add --no-cache libstdc++ libgomp
+WORKDIR /app
+COPY --from=build /install /usr/local
+COPY src src
+COPY models models
+USER 10001
+ENV OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+RUN python -c "import sklearn, pandas, bcrypt, jwt, fastapi, pymysql; assert sklearn.__version__ == '1.7.2'"
+CMD ["uvicorn","src.main:app","--host","0.0.0.0","--port","8000"]
