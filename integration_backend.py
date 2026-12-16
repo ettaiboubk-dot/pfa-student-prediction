@@ -31,8 +31,8 @@ from sklearn.metrics import accuracy_score, f1_score, classification_report
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 API_URL   = "http://127.0.0.1:8000"
-EMAIL     = "admin@pfa.com"
-PASSWORD  = "admin123"
+EMAIL = os.environ["ADMIN_EMAIL"]
+PASSWORD = os.environ["ADMIN_PASSWORD"]
 MODELS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 
 # ─── Étape 1 : Login ──────────────────────────────────────────────────────────

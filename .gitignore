@@ -18,7 +18,7 @@ notebooks/.ipynb_checkpoints/
 
 # Pytest cache
 .pytest_cache/
-*.db*.pyc
+*.db
 __pycache__/
 pfa_dev.db
 
@@ -36,3 +36,9 @@ terraform/*.log
 .ci-venv/
 results.xml
 .scannerwork/
+
+# Données privées conservées hors Git
+data/raw/
+models/df_processed.pkl
+notebooks/01_EDA.ipynb
+.env.txt
