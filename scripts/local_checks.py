@@ -12,7 +12,6 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-os.chdir(ROOT)
 COMPOSE = ["docker", "compose", "-f", "docker-compose.yml", "-f", "monitoring/local.yaml"]
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -62,6 +61,7 @@ def local_gate(doc, image):
 
 
 def main():
+    os.chdir(ROOT)
     endpoint = os.getenv("DOCKER_HOST") or subprocess.check_output(
         ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
         text=True).strip()
