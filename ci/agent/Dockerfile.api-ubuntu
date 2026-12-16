@@ -5,8 +5,11 @@ FROM base AS build
 RUN apt-get update && apt-get install -y --no-install-recommends python3-venv && python3 -m venv /opt/venv
 COPY requirements-api.txt /tmp/
 RUN python -m pip install --timeout 120 --no-cache-dir --upgrade pip && python -m pip install --timeout 120 --no-cache-dir --only-binary=:all: -r /tmp/requirements-api.txt
+# Keep packaging tools in the builder only.
+FROM build AS stripped
+RUN python -m pip check && python -m pip uninstall -y setuptools pip
 FROM base AS runtime
-COPY --from=build /opt/venv /opt/venv
+COPY --from=stripped /opt/venv /opt/venv
 WORKDIR /app
 COPY src src
 COPY models models
