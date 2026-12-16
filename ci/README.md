@@ -13,4 +13,8 @@ Ouvrir Jenkins sur http://127.0.0.1:18081 et SonarQube sur http://127.0.0.1:1900
 4. Créer le projet multibranche et choisir le Jenkinsfile à la racine. Une branche uniquement locale reste invisible pour GitHub. Une validation distante exige un push autorisé et une route HTTPS signée vers le seul chemin /github-webhook/. Ne jamais exposer les consoles.
 5. Garder la publication désactivée. Contrôler les résultats JUnit puis le Quality Gate avant toute autorisation de déploiement.
 
-Pour suspendre les deux services en conservant les volumes, utiliser docker compose -f ci/compose.yaml stop. Les deux interfaces ont répondu et Jenkins affiche le plugin SonarQube. Analyse et webhook GitHub non testés.
+Pour suspendre les deux services en conservant les volumes, utiliser docker compose -f ci/compose.yaml stop. Les deux interfaces ont répondu et Jenkins affiche le plugin SonarQube. Le 16 décembre, le job local PredictEdu-Analyse a réussi. Le webhook GitHub reste non testé.
+
+## Rejouer le contrôle de référence
+
+Dans Jenkins, ouvrir PredictEdu-Analyse et choisir Lancer un build avec des paramètres. Fournir Analyse.zip depuis le dossier de livraison. Ce job vérifie le SHA-256 avant extraction, puis utilise Scanner-PredictEdu avec sonar.projectBaseDir=source et une attente de 300 secondes. Pour cet instantané sans historique Git, sonar.scm.disabled=true. Les sources sont celles du premier essai. Tout changement impose de reconstruire une archive contrôlée et de mettre à jour son empreinte dans la tâche. La livraison multibranche doit utiliser le Jenkinsfile sur un agent dédié.

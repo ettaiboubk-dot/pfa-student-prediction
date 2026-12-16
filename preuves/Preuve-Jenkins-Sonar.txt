@@ -1,0 +1,20 @@
+PredictEdu-Analyse #1   /   16 décembre 2026
+Console locale http://localhost:18081/job/PredictEdu-Analyse/1/console
+Rapport local http://localhost:19000/project/overview?id=predictedu
+
+Extraits relevés dans la console Jenkins, hors données de connexion
+Analyse.zip: OK
+10:03:42.071 INFO  SonarScanner CLI 8.5.0.16571
+10:03:48.651 INFO  Communicating with SonarQube Community Build 26.12.0.136340
+10:04:17.372 INFO  3 languages detected in 84 preprocessed files (done) | time=113ms
+10:05:59.310 INFO  Waiting for the analysis report to be processed (max 300s)
+10:06:36.478 INFO  QUALITY GATE STATUS: PASSED - View details on
+10:06:38.940 INFO  EXECUTION SUCCESS
+10:06:39.302 INFO  Total time: 2:56.934s
+Finished: SUCCESS
+
+Le tableau de bord montre 36 problèmes ouverts ou confirmés, 1,1 % de duplication et 0,0 % de couverture sur le code global. Aucun rapport de couverture importé. Le verdict du premier scan ne garantit pas une absence de défauts.
+
+Tâche Jenkins locale de type free-style, déclenchée manuellement avec une archive limitée au code applicatif, aux tests et aux paramètres du scanner. Pas de récupération Git dans cette tâche. Le rejet d’un Quality Gate rouge et le Jenkinsfile complet restent non testés.
+SHA-256 Analyse.zip
+46f9f346396634a8362c1f76321984f45e8b581b38560c58b2f5795f21305eb4
