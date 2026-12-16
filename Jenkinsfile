@@ -28,15 +28,8 @@ pipeline {
         sh '''
           set -eu
           .ci-venv/bin/python -m scripts.check_api
-          test -n "$PFA_FIXTURES" && test -d "$PFA_FIXTURES"
-          suite=$(mktemp -d)
-          cp -R src tests "$suite/"
-          mkdir -p "$suite/data/raw" "$suite/models"
-          cp "$PFA_FIXTURES"/*.xlsx "$suite/data/raw/"
-          py="$PWD/.ci-venv/bin/python"
-          report="$PWD/results.xml"
-          cd "$suite"
-          "$py" -m pytest tests/test_ml.py --junitxml="$report"
+          .ci-venv/bin/python -m unittest discover -s tests -p test_local_gate.py
+          .ci-venv/bin/python -m scripts.check_ml
         '''
       }
       post { always { junit allowEmptyResults: true, testResults: 'results.xml' } }

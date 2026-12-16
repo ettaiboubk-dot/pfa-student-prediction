@@ -42,3 +42,5 @@ data/raw/
 models/df_processed.pkl
 notebooks/01_EDA.ipynb
 .env.txt
+
+/results.xml

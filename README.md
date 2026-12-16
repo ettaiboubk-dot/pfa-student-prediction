@@ -10,7 +10,7 @@ Le fichier preuves/Demo-PredictEdu.csv permet de reproduire la prédiction par l
 
 ## Tests
 
-Créer un environnement isolé. Installer requirements-api.txt, pytest et httpx. Exécuter `python -m scripts.check_api` pour la base SQLite temporaire. Pour les tests ML complets, utiliser une copie jetable contenant six fichiers autorisés sous data/raw et un dossier models vide. Le test réentraîne les modèles. Ne pas écraser les modèles utilisés en démonstration. Commande : `python -m pytest tests/test_ml.py`. Les deux échecs initiaux sont corrigés. Les sept tests passent avec scikit-learn 1.7.2. Le CSV de référence produit désormais deux verts et quatre rouges en test API. L’archive ne contient pas les classeurs nominatifs.
+Créer un environnement isolé. Installer requirements-api.txt, pytest et httpx. Exécuter `python -m scripts.check_api` pour la base SQLite temporaire. Lancer `python -m scripts.check_ml` pour isoler les modèles temporaires. Les sept tests passent avec scikit-learn 1.7.2. Le CSV de référence produit désormais deux verts et quatre rouges en test API. L’archive ne contient pas les classeurs nominatifs.
 
 ## AWS Academy
 
@@ -24,7 +24,7 @@ Sur le serveur K3s, le script scripts/academy/mysql-proof.sh reprend les command
 
 Jenkins multibranche doit lire Jenkinsfile sur la branche devops/industrialisation-aws. Prévoir un agent Linux dédié predictedu-linux, Python 3.12, Node 24, Docker, sonar-scanner, Trivy, jq, AWS CLI, Terraform et Bash. Configurer GitHub Branch Source, GitHub, Pipeline, JUnit et SonarQube Scanner. Configurer le webhook GitHub signé en HTTPS sur /github-webhook/. Le scanner attend le Quality Gate pendant 300 secondes sans webhook SonarQube. Créer la configuration sonar-pfa et stocker les autorisations dans Jenkins Credentials. Ne pas exposer l’interface Jenkins à Internet.
 
-Le chemin PFA_FIXTURES pointe vers les six classeurs autorisés, de préférence synthétiques. TF_DIR doit désigner le répertoire Terraform privé de la session, avec le fichier .academy-account et l’état valide. Utiliser un agent de confiance avec accès temporaire Academy restreint aux builds autorisés. La publication reste désactivée par défaut. Après validation du budget, ACADEMY_APPROVED autorise les stages ECR et SSM pour le build concerné. Aucun push distant n’a été réalisé. Une version déjà publiée ne peut pas écraser son tag immuable.
+La commande `python -m scripts.check_ml` génère six classeurs fictifs (300 profils) en répertoire temporaire et produit results.xml. Elle vérifie le fonctionnement du code sans mesurer sa précision sur de vrais étudiants. TF_DIR doit désigner le répertoire Terraform privé de la session, avec le fichier .academy-account et l’état valide. Utiliser un agent de confiance avec accès temporaire Academy restreint aux builds autorisés. La publication reste désactivée par défaut. Après validation du budget, ACADEMY_APPROVED autorise les stages ECR et SSM pour le build concerné. La branche de travail est devops/industrialisation-aws. Une version déjà publiée ne peut pas écraser son tag immuable.
 
 Le script release.sh prépare les Secrets directement sur le serveur, exécute le Job de schéma puis les déploiements. Le test vérifie le service interne et la réponse API. En cas d’échec, il tente de rétablir les images précédentes. Les migrations incompatibles et le premier déploiement ne sont pas annulables par ce mécanisme. Utiliser un tunnel SSM autorisé et un port-forward du Service web pour la démonstration. Cette chaîne reste non testée.
 
