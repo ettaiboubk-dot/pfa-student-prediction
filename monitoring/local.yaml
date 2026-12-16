@@ -1,0 +1,30 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=4h"]
+    ports: ["127.0.0.1:19090:9090"]
+    volumes:
+      - ./monitoring/local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules.yaml:/etc/prometheus/rules.yaml:ro
+  grafana:
+    image: grafana/grafana:12.3.1
+    ports: ["127.0.0.1:13000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana_store:/var/lib/grafana
+      - ./monitoring/local/datasource.yaml:/etc/grafana/provisioning/datasources/pfa.yaml:ro
+      - ./monitoring/local/provider.yaml:/etc/grafana/provisioning/dashboards/pfa.yaml:ro
+      - ./monitoring/local/dashboards:/var/lib/pfa-dashboards:ro
+  mysql-exporter:
+    image: prom/mysqld-exporter:v0.17.2
+    command: ["--mysqld.address=mysql:3306", "--mysqld.username=pfa_metrics"]
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${EXPORTER_PASSWORD:?}
+    depends_on:
+      mysql:
+        condition: service_healthy
+volumes:
+  grafana_store:

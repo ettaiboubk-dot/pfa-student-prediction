@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 5s
+rule_files: [rules.yaml]
+scrape_configs:
+  - job_name: pfa-api
+    static_configs:
+      - targets: ["api:8000"]
+  - job_name: pfa-mysql
+    static_configs:
+      - targets: ["mysql-exporter:9104"]

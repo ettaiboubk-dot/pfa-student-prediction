@@ -12,3 +12,9 @@ Vérifier les ressources disponibles et le contexte kubectl. Préparer le namesp
     kubectl -n monitoring port-forward svc/obs-grafana 3000:80
 
 Ouvrir Grafana sur localhost au port 3000. Vérifier les trois tableaux et les cibles Prometheus. Si la règle se déclenche malgré un service disponible, vérifier le nom du job pfa-api, les étiquettes et le port du ServiceMonitor. La règle détecte aussi une absence de collecte.
+
+## Essai local avec Docker Desktop
+
+Depuis la racine déjà initialisée, lancer python -I scripts/local_checks.py avec Trivy disponible. Les deux images doivent passer le scan avant le redémarrage. Les rapports privés restent hors du dépôt, dans rapports à côté du dossier source. Le script initialise ou renouvelle le compte dédié pfa_metrics dans MySQL local. L’utilisateur Grafana est admin. Conserver le mot de passe choisi au premier démarrage. Les variables de conteneurs restent accessibles aux administrateurs Docker. Les ports locaux sont 13000 pour Grafana et 19090 pour Prometheus. Les deux tableaux locaux concernent l’application et MySQL. Le tableau cluster requiert les métriques Kubernetes.
+
+Configuration validée par docker compose config et promtool. Démarrage et scans d’images non testés à ce stade. Ne pas ajouter les rapports Trivy bruts aux livrables.
